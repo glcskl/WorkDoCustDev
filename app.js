@@ -281,9 +281,6 @@
 
   let mapOverlay = null;
   let mapMode = 'relief';
-  let hexRadius = 18000;
-  let hexCoverage = 0.55;
-  let hexPercentile = 100;
 
   function hashNoise(a, b) {
     const value = Math.sin(a * 12.9898 + b * 78.233) * 43758.5453;
@@ -412,9 +409,9 @@
         elevationAggregation: 'SUM',
         elevationRange: [0, 3000],
         elevationScale: 1100,
-        radius: hexRadius,
-        coverage: hexCoverage,
-        upperPercentile: hexPercentile,
+        radius: 18000,
+        coverage: 0.55,
+        upperPercentile: 100,
         colorRange: RELIEF_COLORS,
         extruded: true,
         pickable: true,
@@ -577,26 +574,6 @@
           refresh();
         });
       });
-
-      // The same three controls as the deck.gl HexagonLayer example.
-      const bindSlider = (id, outputId, format, apply) => {
-        const input = $(`#${id}`);
-        const output = $(`#${outputId}`);
-        const update = (initial) => {
-          const value = Number(input.value);
-          output.textContent = format(value);
-          apply(value);
-          if (!initial) refresh();
-        };
-        input.addEventListener('input', () => update(false));
-        update(true);
-      };
-      bindSlider('mapRadius', 'mapRadiusValue',
-        (v) => `${Math.round(v / 1000)} км`, (v) => { hexRadius = v; });
-      bindSlider('mapCoverage', 'mapCoverageValue',
-        (v) => v.toFixed(2), (v) => { hexCoverage = v; });
-      bindSlider('mapPercentile', 'mapPercentileValue',
-        (v) => String(v), (v) => { hexPercentile = v; });
 
       $('#mapZoomIn').addEventListener('click', () => map.zoomIn({ duration: 350 }));
       $('#mapZoomOut').addEventListener('click', () => map.zoomOut({ duration: 350 }));
