@@ -6,10 +6,13 @@ The script uses the public gviz endpoint, so it works without OAuth. Run:
 """
 import html
 import json
+import math
 import re
 import urllib.parse
 import urllib.request
 from pathlib import Path
+
+import numpy as np
 
 SHEET_ID = "1ccNMR0qu5clE3uQlDHpo3JXs-QaUvvEct1PT4WSHQ5s"
 ROOT = Path(__file__).resolve().parent.parent
@@ -205,6 +208,105 @@ def build_geo(channels):
     return {"cities": cities, "unmatched": unmatched, "matched": sum(c["channels"] for c in cities)}
 
 
+GEO_URL = (
+    "https://raw.githubusercontent.com/nvkelso/natural-earth-vector/master/"
+    "geojson/ne_50m_admin_0_countries.geojson"
+)
+
+
+def country_polygons(name):
+    raw = urllib.request.urlopen(GEO_URL, timeout=90).read().decode("utf-8")
+    collection = json.loads(raw)
+    for feature in collection["features"]:
+        props = feature.get("properties", {})
+        if props.get("ADMIN") != name and props.get("NAME") != name:
+            continue
+        geometry = feature["geometry"]
+        if geometry["type"] == "Polygon":
+            return [geometry["coordinates"]]
+        if geometry["type"] == "MultiPolygon":
+            return geometry["coordinates"]
+    raise RuntimeError(f"Geometry for {name} not found in Natural Earth")
+
+
+def point_in_polygon(points, ring):
+    """Vectorised ray casting for an Nx2 array and a closed ring."""
+    x = points[:, 0]
+    y = points[:, 1]
+    inside = np.zeros(len(points), dtype=bool)
+    previous = len(ring) - 1
+    for current in range(len(ring)):
+        xi, yi = ring[current]
+        xj, yj = ring[previous]
+        if yi != yj:
+            crossing = ((yi > y) != (yj > y)) & (x < (xj - xi) * (y - yi) / (yj - yi) + xi)
+            inside ^= crossing
+        previous = current
+    return inside
+
+
+def color_index(lon, lat):
+    west_to_east = (float(lon) - 19.0) / 161.0
+    south_to_north = (float(lat) - 41.0) / 37.0
+    value = west_to_east * 0.72 + south_to_north * 0.28
+    return max(0, min(4, int(value * 5)))
+
+
+def build_dotmap():
+    """Dense dot matrix covering Russia and Belarus, plus dotted borders."""
+    polygons = country_polygons("Russia") + country_polygons("Belarus")
+
+    lons = np.arange(19.0, 180.01, 0.42)
+    lats = np.arange(41.0, 78.01, 0.23)
+    grid_x, grid_y = np.meshgrid(lons, lats)
+    candidates = np.column_stack([grid_x.ravel(), grid_y.ravel()])
+    inside_any = np.zeros(len(candidates), dtype=bool)
+
+    for polygon in polygons:
+        exterior = np.array(polygon[0], dtype=float)
+        min_lon, min_lat = exterior.min(axis=0)
+        max_lon, max_lat = exterior.max(axis=0)
+        bbox = ((candidates[:, 0] >= min_lon) & (candidates[:, 0] <= max_lon) &
+                (candidates[:, 1] >= min_lat) & (candidates[:, 1] <= max_lat))
+        if not bbox.any():
+            continue
+        subset = candidates[bbox]
+        mask = point_in_polygon(subset, exterior)
+        for hole in polygon[1:]:
+            mask &= ~point_in_polygon(subset, np.array(hole, dtype=float))
+        inside_any[bbox] |= mask
+
+    fill = [[round(float(lon), 3), round(float(lat), 3), color_index(lon, lat)]
+            for lon, lat in candidates[inside_any]]
+
+    border = []
+    spacing = 0.17
+    for polygon in polygons:
+        for ring in polygon:
+            for start, end in zip(ring[:-1], ring[1:]):
+                dx = float(end[0]) - float(start[0])
+                dy = float(end[1]) - float(start[1])
+                length = math.hypot(dx, dy)
+                steps = max(1, int(length / spacing))
+                for step in range(steps):
+                    ratio = step / steps
+                    lon = float(start[0]) + dx * ratio
+                    lat = float(start[1]) + dy * ratio
+                    border.append([round(lon, 3), round(lat, 3), color_index(lon, lat)])
+
+    return {
+        "fill": fill,
+        "border": border,
+        "majorCities": [
+            {"name": "Минск", "lat": 53.9006, "lon": 27.5590, "reference": True},
+            {"name": "Санкт-Петербург", "lat": 59.9343, "lon": 30.3351, "reference": False},
+            {"name": "Москва", "lat": 55.7558, "lon": 37.6173, "reference": False},
+            {"name": "Саратов", "lat": 51.5336, "lon": 46.0343, "reference": False},
+            {"name": "Хабаровск", "lat": 48.4827, "lon": 135.0838, "reference": True},
+        ],
+    }
+
+
 def build_markets():
     t = table(SHEETS["markets"])
     head = labels(SHEETS["markets"])
@@ -234,6 +336,7 @@ def main():
         "markets": build_markets(),
     }
     data["geo"] = build_geo(data["channels"])
+    data["dotmap"] = build_dotmap()
     OUT.write_text(
         "/* Generated from Google Sheets by scripts/generate_data.py — do not edit by hand. */\n"
         "window.SHEET_DATA = " + json.dumps(data, ensure_ascii=False, indent=2) + ";\n",
@@ -242,7 +345,8 @@ def main():
     print(f"Wrote {OUT.relative_to(ROOT)}")
     print(f"summary={len(data['summary'])} professions={len(data['professions']['rows'])} "
           f"channels={sum(len(g['rows']) for g in data['channels']['groups'])} "
-          f"markets={len(data['markets']['rows'])}")
+          f"markets={len(data['markets']['rows'])} "
+          f"dots={len(data['dotmap']['fill'])}+{len(data['dotmap']['border'])}")
 
 
 if __name__ == "__main__":

@@ -251,77 +251,134 @@
     });
   }
 
-  /* ── deck.gl hexagon map of Russia ───────────── */
+  /* ── deck.gl dotted map of Russia and Belarus ── */
+
+  const DOT_COLORS = [
+    [59, 130, 246], [45, 170, 193], [16, 185, 129], [20, 184, 166], [94, 234, 212],
+  ];
+  const MAP_HOME = { center: [94, 57], zoom: 2.25 };
 
   let mapOverlay = null;
-  let mapInstance = null;
-  let mapMetric = 'channels';
+  let mapMode = 'all';
 
   function formatNumber(value) {
     return String(value).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
   }
 
-  function mapPoints() {
-    const points = [];
-    DATA.geo.cities.forEach((city) => {
-      city.items.forEach((item, i) => {
-        const angle = (i + 1) * 2.399963;
-        const spread = 0.1 + (i % 3) * 0.07;
-        points.push({
-          position: [city.lon + Math.cos(angle) * spread, city.lat + Math.sin(angle) * spread],
-          city: city.name,
-          title: item.title,
-          group: item.group,
-          audience: item.audience,
-        });
-      });
-    });
-    return points;
+  function cityData() {
+    const majorNames = new Set(DATA.dotmap.majorCities.map((city) => city.name));
+    const byName = new Map(DATA.geo.cities.map((city) => [city.name, city]));
+    const regular = DATA.geo.cities
+      .filter((city) => !majorNames.has(city.name))
+      .map((city) => ({ ...city, position: [city.lon, city.lat], kind: 'city', major: false }));
+    const major = DATA.dotmap.majorCities.map((city) => ({
+      ...city,
+      ...(byName.get(city.name) || { channels: 0, audience: 0, titles: [] }),
+      position: [city.lon, city.lat],
+      kind: 'city',
+      major: true,
+    }));
+    return { regular, major };
   }
 
-  function hexagonLayer(points, metric) {
-    const { HexagonLayer } = window.deck;
-    const isAudience = metric === 'audience';
-    const maxValue = Math.max.apply(null, DATA.geo.cities.map((city) =>
-      isAudience ? city.audience : city.channels)) || 1;
-    return new HexagonLayer({
-      id: 'channel-hexagons',
-      data: points,
-      getPosition: (d) => d.position,
-      getColorWeight: (d) => (isAudience ? d.audience : 1),
-      colorAggregation: 'SUM',
-      colorDomain: [0, maxValue],
-      colorRange: [
-        [59, 130, 246], [45, 170, 193], [16, 185, 129], [20, 184, 166], [94, 234, 212],
-      ],
-      getElevationWeight: (d) => (isAudience ? d.audience : 1),
-      elevationAggregation: 'SUM',
-      elevationDomain: [0, maxValue],
-      elevationScale: isAudience ? 1.1 : 9000,
-      radius: 260000,
-      coverage: 0.92,
-      opacity: 0.95,
-      extruded: true,
-      pickable: true,
-      material: { ambient: 0.4, diffuse: 0.6, shininess: 32, specularColor: [30, 30, 30] },
-    });
+  function dotLayers(mode) {
+    const { ScatterplotLayer, TextLayer } = window.deck;
+    const { regular, major } = cityData();
+    const layers = [];
+
+    if (mode !== 'cities') {
+      layers.push(
+        new ScatterplotLayer({
+          id: 'dotmap-territory',
+          data: DATA.dotmap.fill,
+          getPosition: (d) => [d[0], d[1]],
+          getFillColor: (d) => DOT_COLORS[d[2]],
+          getRadius: 1.15,
+          radiusUnits: 'pixels',
+          opacity: 0.82,
+          pickable: false,
+        }),
+        new ScatterplotLayer({
+          id: 'dotmap-borders',
+          data: DATA.dotmap.border,
+          getPosition: (d) => [d[0], d[1]],
+          getFillColor: (d) => DOT_COLORS[d[2]],
+          getRadius: 1.5,
+          radiusUnits: 'pixels',
+          opacity: 1,
+          pickable: false,
+        })
+      );
+    }
+
+    layers.push(
+      new ScatterplotLayer({
+        id: 'dotmap-halos',
+        data: major,
+        getPosition: (d) => d.position,
+        getFillColor: [94, 234, 212, 38],
+        getLineColor: [94, 234, 212, 130],
+        getRadius: 18,
+        radiusUnits: 'pixels',
+        stroked: true,
+        lineWidthUnits: 'pixels',
+        getLineWidth: 1,
+        pickable: false,
+      }),
+      new ScatterplotLayer({
+        id: 'dotmap-cities',
+        data: regular.concat(major),
+        getPosition: (d) => d.position,
+        getFillColor: (d) => (d.major ? [255, 255, 255] : [94, 234, 212]),
+        getLineColor: [13, 15, 19, 230],
+        getRadius: (d) => (d.major ? 9 : 4.5),
+        radiusUnits: 'pixels',
+        stroked: true,
+        lineWidthUnits: 'pixels',
+        getLineWidth: 1.5,
+        pickable: true,
+        autoHighlight: true,
+        highlightColor: [255, 255, 255, 80],
+      }),
+      new TextLayer({
+        id: 'dotmap-labels',
+        data: major,
+        getPosition: (d) => d.position,
+        getText: (d) => d.name,
+        getSize: 12,
+        sizeUnits: 'pixels',
+        getColor: [255, 255, 255, 235],
+        getTextAnchor: 'middle',
+        getAlignmentBaseline: 'top',
+        getPixelOffset: [0, 14],
+        fontFamily: 'Inter, Arial, sans-serif',
+        fontWeight: 600,
+        background: true,
+        getBackgroundColor: [13, 15, 19, 185],
+        backgroundPadding: [5, 3, 5, 3],
+        pickable: false,
+      })
+    );
+
+    return layers;
   }
 
   function mapTooltip(info) {
     const object = info.object;
-    if (!object || !object.points) return null;
-    const sources = object.points.map((point) => point.source);
-    const cities = Array.from(new Set(sources.map((source) => source.city)));
-    const audience = sources.reduce((sum, source) => sum + source.audience, 0);
+    if (!object || object.kind !== 'city') return null;
+    const stats = object.channels
+      ? `Каналов: <b>${object.channels}</b><br>Аудитория: <b>${formatNumber(object.audience)}</b>`
+      : 'Опорный город карты';
+    const titles = (object.titles || []).slice(0, 3)
+      .map((title) => `<div style="margin-top:6px;opacity:.7">${esc(title)}</div>`).join('');
     return {
-      html: `<div style="font-family:Inter,sans-serif;font-size:12px;line-height:1.6">
-        <b style="font-size:13px">${esc(cities.join(', '))}</b><br>
-        Каналов: <b>${sources.length}</b><br>
-        Аудитория: <b>${formatNumber(audience)}</b>
+      html: `<div style="font-family:Inter,sans-serif;font-size:12px;line-height:1.5">
+        <b style="font-size:13px">${esc(object.name)}</b><br>${stats}${titles}
       </div>`,
       style: {
         background: '#101318', color: '#fff', border: '1px solid rgba(255,255,255,.16)',
         borderRadius: '12px', padding: '10px 12px', boxShadow: '0 12px 32px rgba(0,0,0,.4)',
+        maxWidth: '260px',
       },
     };
   }
@@ -339,15 +396,16 @@
 
   function initMap() {
     const geo = DATA.geo;
-    $('#mapDescription').textContent = `${geo.matched} каналов привязаны к городам, упомянутым в названиях; ${geo.unmatched} — без явного указания города. Ссылки и исходные ячейки остались без изменений.`;
-    $('#mapHint').textContent = 'Наведите на гексагональную ячейку, чтобы увидеть города и аудиторию';
+    const dotCount = DATA.dotmap.fill.length + DATA.dotmap.border.length;
+    $('#mapDescription').textContent = `${formatNumber(dotCount)} мелких точек рисуют территорию и границы России и Беларуси. ${geo.matched} каналов привязаны к городам из названий, ${geo.unmatched} — без явного города.`;
+    $('#mapHint').textContent = 'Крупные точки — Минск, Питер, Москва, Саратов, Хабаровск и города из каналов. Наведите на точку для деталей.';
     renderCityGrid();
 
-    const points = mapPoints();
     const canvas = $('#deckMap');
     const fallback = $('#mapFallback');
+    const hasDeck = window.deck && window.deck.ScatterplotLayer && window.deck.TextLayer && window.deck.MapboxOverlay;
 
-    if (!window.maplibregl || !window.deck || !window.WebGLRenderingContext) {
+    if (!window.maplibregl || !hasDeck || !window.WebGLRenderingContext) {
       fallback.hidden = false;
       fallback.textContent = 'Интерактивная карта недоступна в этом браузере (нет WebGL или не загрузились библиотеки). Все данные по городам — в карточках ниже.';
       return;
@@ -356,37 +414,42 @@
     try {
       const map = new window.maplibregl.Map({
         container: canvas,
-        style: 'https://basemaps.cartocdn.com/gl/dark-matter-gl-style/style.json',
-        center: [92, 56],
-        zoom: 2.35,
-        pitch: 45,
+        style: {
+          version: 8,
+          sources: {},
+          layers: [{ id: 'map-background', type: 'background', paint: { 'background-color': '#0d1117' } }],
+        },
+        center: MAP_HOME.center,
+        zoom: MAP_HOME.zoom,
+        pitch: 0,
         bearing: 0,
-        minZoom: 1.6,
+        minZoom: 1.5,
         maxZoom: 8,
         maxBounds: [[19, 41], [180, 78]],
         renderWorldCopies: false,
         attributionControl: true,
       });
-      mapInstance = map;
       map.once('load', () => canvas.classList.add('is-ready'));
 
       mapOverlay = new window.deck.MapboxOverlay({
         interleaved: false,
-        layers: [hexagonLayer(points, mapMetric)],
+        layers: dotLayers(mapMode),
         getTooltip: mapTooltip,
       });
       map.addControl(mapOverlay);
 
       $$('#mapMetric button').forEach((button) => {
         button.addEventListener('click', () => {
-          mapMetric = button.dataset.metric;
+          mapMode = button.dataset.metric || 'all';
           $$('#mapMetric button').forEach((b) => b.classList.toggle('is-active', b === button));
-          mapOverlay.setProps({ layers: [hexagonLayer(points, mapMetric)] });
+          mapOverlay.setProps({ layers: dotLayers(mapMode) });
         });
       });
       $('#mapZoomIn').addEventListener('click', () => map.zoomIn({ duration: 350 }));
       $('#mapZoomOut').addEventListener('click', () => map.zoomOut({ duration: 350 }));
-      $('#mapReset').addEventListener('click', () => map.jumpTo({ center: [92, 56], zoom: 2.35, pitch: 45, bearing: 0 }));
+      $('#mapReset').addEventListener('click', () => map.jumpTo({
+        center: MAP_HOME.center, zoom: MAP_HOME.zoom, pitch: 0, bearing: 0,
+      }));
     } catch (error) {
       fallback.hidden = false;
       fallback.textContent = `Не удалось отрисовать карту: ${error && error.message ? error.message : error}. Данные по городам — в карточках ниже.`;

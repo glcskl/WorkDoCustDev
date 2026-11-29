@@ -173,19 +173,19 @@
         <div class="section-head" data-reveal>
           <div>
             <span class="kicker">04 / География</span>
-            <h2>Гексагональная карта каналов</h2>
+            <h2>Точечная карта России и Беларуси</h2>
             <p class="section-head__sub" id="mapDescription"></p>
           </div>
-          <p class="section-head__note">Территория РФ · deck.gl HexagonLayer · градиент WorkDo. Ячейки агрегируют каналы по городам из их названий.</p>
+          <p class="section-head__note">Территория РФ и Беларуси · deck.gl ScatterplotLayer · градиент WorkDo. Тысячи мелких точек рисуют контуры и территорию, крупные — города.</p>
         </div>
 
         <div class="map-card" data-reveal>
           <div class="map-card__bar">
-            <div class="map-card__title"><span class="pulse-dot"></span> Плотность каналов по городам</div>
+            <div class="map-card__title"><span class="pulse-dot"></span> РФ и Беларусь в точках</div>
             <div class="map-card__controls">
-              <div class="segmented" id="mapMetric" role="group" aria-label="Метрика карты">
-                <button type="button" data-metric="channels" class="is-active">Каналы</button>
-                <button type="button" data-metric="audience">Аудитория</button>
+              <div class="segmented" id="mapMetric" role="group" aria-label="Режим карты">
+                <button type="button" data-metric="all" class="is-active">Вся карта</button>
+                <button type="button" data-metric="cities">Только города</button>
               </div>
               <button class="map-icon-btn" id="mapZoomIn" type="button" aria-label="Приблизить">+</button>
               <button class="map-icon-btn" id="mapZoomOut" type="button" aria-label="Отдалить">−</button>
@@ -198,7 +198,7 @@
           <div class="map-fallback" id="mapFallback" hidden></div>
           <div class="map-card__foot">
             <div class="gradient-legend">
-              <span>меньше</span><i></i><span>больше</span>
+              <span>запад</span><i></i><span>восток</span>
             </div>
             <span class="map-card__hint" id="mapHint"></span>
           </div>

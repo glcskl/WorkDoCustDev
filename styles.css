@@ -452,7 +452,7 @@ table.data-table { width: 100%; border-collapse: collapse; font-size: 12.5px; mi
   padding: 14px 22px; border-top: 1px solid rgba(255,255,255,.1); background: #0d0f13;
 }
 .gradient-legend { display: inline-flex; align-items: center; gap: 10px; font-size: 11px; color: rgba(255,255,255,.5); }
-.gradient-legend i { width: 180px; height: 8px; border-radius: 99px; background: linear-gradient(90deg, #3b82f6, #10b981, #14b8a6); }
+.gradient-legend i { width: 180px; height: 8px; border-radius: 99px; background: linear-gradient(90deg, #3b82f6, #2daac1, #10b981, #14b8a6, #5eead4); }
 .map-card__hint { font-size: 11.5px; color: rgba(255,255,255,.45); }
 .maplibregl-ctrl-attrib { background: rgba(0,0,0,.45) !important; color: rgba(255,255,255,.5) !important; }
 .maplibregl-ctrl-attrib a { color: rgba(255,255,255,.65) !important; }
