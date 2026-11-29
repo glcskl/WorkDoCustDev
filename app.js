@@ -322,40 +322,55 @@
     const points = [];
     DATA.dotmap.fill.forEach((d) => {
       const scatter = hashNoise(d[0] + 4.7, d[1] + 9.1);
-      if (scatter > 0.24) return; // patchy relief, not a solid blanket
-      points.push([d[0], d[1], 1 + Math.floor(scatter * 12)]);
+      if (scatter > 0.06) return; // mostly black space, only rare specks
+      points.push([d[0], d[1], 1 + Math.floor(scatter * 20)]);
       const lon = d[0] + (hashNoise(d[1], d[0]) - 0.5) * 0.16;
       const lat = d[1] + (hashNoise(d[0], d[1]) - 0.5) * 0.09;
       points.push([lon, lat, 1 + Math.floor(hashNoise(lon, lat) * 8)]);
     });
     DATA.dotmap.border.forEach((d) => {
-      if (hashNoise(d[1] + 2.2, d[0] + 5.5) > 0.16) return;
+      if (hashNoise(d[1] + 2.2, d[0] + 5.5) > 0.04) return;
       points.push([d[0], d[1], 1 + Math.floor(hashNoise(d[1], d[0]) * 6)]);
     });
 
     const { regular, major } = cityData();
     regular.concat(major).forEach((city, ci) => {
-      for (let i = 0; i < 40; i++) {
+      for (let i = 0; i < 30; i++) {
         const angle = hashNoise(i + ci * 17, 3.3) * Math.PI * 2;
-        const distance = Math.pow(hashNoise(i * 3, ci + 7), 1.6) * 0.3;
+        const distance = Math.pow(hashNoise(i * 3, ci + 7), 1.6) * 0.25;
         points.push([
           city.lon + Math.cos(angle) * distance,
           city.lat + Math.sin(angle) * distance * 0.7,
-          3 + Math.floor(hashNoise(i + ci, 11) * 10),
+          2 + Math.floor(hashNoise(i + ci, 11) * 8),
         ]);
       }
     });
 
-    // Wider, rougher terrain around the million-plus cities.
+    // Agglomerations: a core plus a couple of smaller satellites per million city.
     MILLION_CITIES.forEach(([, lon, lat], ci) => {
-      for (let i = 0; i < 70; i++) {
+      for (let i = 0; i < 110; i++) {
         const angle = hashNoise(i * 5 + ci, 19) * Math.PI * 2;
-        const distance = Math.pow(hashNoise(i + ci * 23, 41), 1.8) * 0.55;
+        const distance = Math.pow(hashNoise(i + ci * 23, 41), 1.8) * 0.75;
         points.push([
           lon + Math.cos(angle) * distance,
           lat + Math.sin(angle) * distance * 0.68,
-          3 + Math.floor(hashNoise(i, ci + 2) * 12),
+          2 + Math.floor(hashNoise(i, ci + 2) * 10),
         ]);
+      }
+      for (let s = 0; s < 2; s++) {
+        const angle = hashNoise(ci * 3 + s, 77) * Math.PI * 2;
+        const offset = 0.5 + hashNoise(ci + s, 31) * 0.7;
+        const slon = lon + Math.cos(angle) * offset;
+        const slat = lat + Math.sin(angle) * offset * 0.68;
+        for (let i = 0; i < 25; i++) {
+          const localAngle = hashNoise(i + s * 40, ci + 5) * Math.PI * 2;
+          const localDist = hashNoise(i * 7, s + ci) * 0.22;
+          points.push([
+            slon + Math.cos(localAngle) * localDist,
+            slat + Math.sin(localAngle) * localDist * 0.7,
+            2 + Math.floor(hashNoise(i + s, ci) * 7),
+          ]);
+        }
       }
     });
     return points;
@@ -386,7 +401,7 @@
           getFillColor: (d) => DOT_COLORS[d[2]],
           getRadius: 1.15,
           radiusUnits: 'pixels',
-          opacity: relief ? 0.45 : 0.82,
+          opacity: relief ? 0.28 : 0.82,
           pickable: false,
         }),
         new ScatterplotLayer({
@@ -396,7 +411,7 @@
           getFillColor: (d) => DOT_COLORS[d[2]],
           getRadius: 1.5,
           radiusUnits: 'pixels',
-          opacity: relief ? 0.65 : 1,
+          opacity: relief ? 0.4 : 1,
           pickable: false,
         })
       );
