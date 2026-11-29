@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="Большая (очень) работа по аналитике рынка: все данные лабораторной работы №5 — каналы, профессии, рынки, графики и диаграммы." />
+  <meta name="theme-color" content="#090a0c" />
+  <title>Аналитика рынка · Занимательная информатика</title>
+  <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
+  <link rel="stylesheet" href="./fonts/fonts.css" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div class="scroll-progress" id="scrollProgress" aria-hidden="true"></div>
+
+  <header class="site-header" id="siteHeader">
+    <div class="container header-inner">
+      <a class="brand" href="#top" aria-label="Наверх">
+        <span class="brand__mark" aria-hidden="true"><i></i><i></i><i></i></span>
+        <span class="brand__text">WorkDo<span class="brand__slash">/</span><span class="gradient-text">CustDev</span></span>
+      </a>
+      <nav class="nav" id="nav" aria-label="Основная навигация">
+        <a href="#overview">Обзор</a>
+        <a href="#goals">Цели</a>
+        <a href="#channels">Каналы</a>
+        <a href="#professions">Профессии</a>
+        <a href="#markets">Рынки</a>
+        <a href="#raw">Все данные</a>
+      </nav>
+      <div class="header-actions">
+        <button class="btn btn--sm btn--ghost header-download" id="downloadJson" type="button">Скачать данные</button>
+        <button class="menu-toggle" id="menuToggle" type="button" aria-label="Открыть меню" aria-expanded="false">
+          <span></span><span></span><span></span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="app" id="top">
+    <!-- HERO -->
+    <section class="hero cursor-gradient" id="hero">
+      <div class="hero__glow hero__glow--one" aria-hidden="true"></div>
+      <div class="hero__glow hero__glow--two" aria-hidden="true"></div>
+      <div class="floats" aria-hidden="true">
+        <span class="float float--1">{ }</span>
+        <span class="float float--2">&lt;/&gt;</span>
+        <span class="float float--3">01 10</span>
+        <span class="float float--4">Σ</span>
+        <span class="float float--5">%</span>
+        <span class="float float--6">⌘</span>
+      </div>
+      <div class="container hero__inner">
+        <div class="hero__eyebrow" data-reveal>
+          <span class="pulse-dot"></span>
+          <span id="heroDate">11.11.2026</span>
+          <span class="hero__eyebrow-divider"></span>
+          <span id="heroLab">Лабораторная работа №5</span>
+        </div>
+        <h1 class="hero__title" data-reveal>
+          <span class="gradient-text animated-gradient" id="heroTitle">Большая (очень) работа по аналитике рынка</span>
+        </h1>
+        <p class="hero__lead" data-reveal>
+          От 40 телеграм-каналов до 21 рынка труда: вся лабораторная — в одном интерактивном отчёте.
+          Ни одна ячейка не потеряна.
+        </p>
+        <div class="hero__buttons" data-reveal>
+          <a class="btn btn--light btn--lg" href="#overview">Смотреть отчёт <span aria-hidden="true">↓</span></a>
+          <button class="btn btn--outline btn--lg btn--on-dark" id="downloadCsv" type="button">Скачать CSV</button>
+        </div>
+        <div class="hero__ticker" data-reveal aria-hidden="true">
+          <div class="hero__ticker-track" id="heroTicker"></div>
+        </div>
+      </div>
+      <div class="hero__bottom fade-mask" aria-hidden="true"></div>
+    </section>
+
+    <!-- STATS -->
+    <section class="section stats-section" id="overview">
+      <div class="container">
+        <div class="section-head" data-reveal>
+          <div>
+            <span class="kicker">01 / Сводка</span>
+            <h2>Пульс исследования</h2>
+          </div>
+          <p class="section-head__note">Числа — прямо из исходной таблицы, без округлений и переименований.</p>
+        </div>
+        <div class="stats-grid" id="statsGrid"></div>
+
+        <div class="funnel-card" data-reveal>
+          <div class="funnel-card__head">
+            <div>
+              <span class="kicker kicker--dark">Воронка данных</span>
+              <h3>От сообщений к рынкам</h3>
+            </div>
+            <span class="mini-badge">5 шагов</span>
+          </div>
+          <div class="funnel" id="funnel"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- GOALS -->
+    <section class="section section--tint" id="goals">
+      <div class="container">
+        <div class="section-head" data-reveal>
+          <div>
+            <span class="kicker">02 / Миссия</span>
+            <h2 id="goalsTitle">ЦЕЛИ ИЗУЧЕНИЯ</h2>
+          </div>
+          <p class="section-head__note">Пять точек назначения. Каждая — со своей цифрой и своей диаграммой ниже.</p>
+        </div>
+        <div class="goals-grid" id="goalsGrid"></div>
+        <div class="results-panel" data-reveal>
+          <div class="results-panel__head">
+            <span class="kicker kicker--dark" id="resultsTitle">ИТОГИ ПО ЦЕЛИ 1</span>
+            <h3>Что получилось на практике</h3>
+          </div>
+          <div class="results-list" id="resultsList"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- CHANNELS -->
+    <section class="section" id="channels">
+      <div class="container">
+        <div class="section-head" data-reveal>
+          <div>
+            <span class="kicker">03 / Источники</span>
+            <h2>Каналы и аудитория</h2>
+            <p class="section-head__sub" id="channelsDate"></p>
+          </div>
+          <p class="section-head__note">Лист 1.1.1 · все каналы, ссылки и примечания в точности как в таблице.</p>
+        </div>
+
+        <div class="split-grid">
+          <div class="panel" data-reveal>
+            <div class="panel__head">
+              <div>
+                <span class="kicker kicker--dark">Диаграмма</span>
+                <h3>Топ каналов по аудитории</h3>
+              </div>
+              <span class="mini-badge">топ-10</span>
+            </div>
+            <div class="chart chart--bars" id="audienceChart"></div>
+          </div>
+          <div class="panel notes-panel" data-reveal>
+            <div class="panel__head">
+              <div>
+                <span class="kicker kicker--dark">Наблюдения</span>
+                <h3 id="notesTitle">Примечания:</h3>
+              </div>
+            </div>
+            <ol class="notes-list" id="notesList"></ol>
+          </div>
+        </div>
+
+        <div class="tabs" id="channelTabs" role="tablist" aria-label="Группы каналов"></div>
+        <div class="table-card" data-reveal>
+          <div class="table-card__bar">
+            <span class="table-card__title" id="channelTableTitle"></span>
+            <span class="table-card__count" id="channelCount"></span>
+          </div>
+          <div class="table-scroll" id="channelTable"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- PROFESSIONS -->
+    <section class="section section--tint" id="professions">
+      <div class="container">
+        <div class="section-head" data-reveal>
+          <div>
+            <span class="kicker">04 / Профессии</span>
+            <h2>336 профессий в цифрах</h2>
+            <p class="section-head__sub" id="professionsDate"></p>
+          </div>
+          <p class="section-head__note">Лист 1.1 и 1.1.2 · полная таблица доступна ниже, поиск и сортировка не меняют данные.</p>
+        </div>
+
+        <div class="panel panel--wide" data-reveal>
+          <div class="panel__head">
+            <div>
+              <span class="kicker kicker--dark">Сводка по базам</span>
+              <h3>Сколько сообщений дала каждая база</h3>
+            </div>
+            <div class="segmented" id="sourceToggle" role="group" aria-label="Переключение диаграммы">
+              <button type="button" data-mode="total" class="is-active">Всего</button>
+              <button type="button" data-mode="clean">После очистки</button>
+            </div>
+          </div>
+          <div class="source-layout">
+            <div class="donut-wrap" id="sourceDonut"></div>
+            <div class="source-table-wrap" id="sourceTable"></div>
+          </div>
+        </div>
+
+        <div class="panel panel--wide" data-reveal>
+          <div class="panel__head">
+            <div>
+              <span class="kicker kicker--dark">Лист 1.1.2</span>
+              <h3 id="top15Title">Топ-15 профессий</h3>
+              <p class="section-head__sub" id="top15Description"></p>
+            </div>
+          </div>
+          <div class="mini-tables" id="top15Tables"></div>
+        </div>
+
+        <div class="panel panel--wide" data-reveal>
+          <div class="panel__head">
+            <div>
+              <span class="kicker kicker--dark">Диаграмма</span>
+              <h3>Топ-12 профессий по базам</h3>
+            </div>
+            <div class="legend" id="sourceLegend"></div>
+          </div>
+          <div class="chart chart--stacked" id="professionChart"></div>
+        </div>
+
+        <div class="table-card" data-reveal>
+          <div class="table-card__bar table-card__bar--controls">
+            <div class="table-card__title">Полная таблица · лист 1.1</div>
+            <div class="table-tools">
+              <label class="search">
+                <span aria-hidden="true">⌕</span>
+                <input type="search" id="professionSearch" placeholder="Найти профессию…" aria-label="Поиск по профессиям" />
+              </label>
+              <button class="btn btn--sm btn--outline" type="button" id="professionCsv">CSV</button>
+            </div>
+          </div>
+          <div class="table-scroll table-scroll--tall" id="professionTable"></div>
+          <div class="pagination" id="professionPagination"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- MARKETS -->
+    <section class="section" id="markets">
+      <div class="container">
+        <div class="section-head" data-reveal>
+          <div>
+            <span class="kicker">05 / Рынки</span>
+            <h2>21 рынок работы</h2>
+            <p class="section-head__sub" id="marketsDescription"></p>
+          </div>
+          <p class="section-head__note">Лист 1.2 · доли, абсолютные значения и разбивка по четырём базам.</p>
+        </div>
+
+        <div class="split-grid split-grid--market">
+          <div class="panel" data-reveal>
+            <div class="panel__head">
+              <div>
+                <span class="kicker kicker--dark">Доля рынка</span>
+                <h3>Все 21 рынок</h3>
+              </div>
+              <span class="mini-badge">%</span>
+            </div>
+            <div class="chart chart--bars chart--dense" id="marketShareChart"></div>
+          </div>
+          <div class="panel" data-reveal>
+            <div class="panel__head">
+              <div>
+                <span class="kicker kicker--dark">Структура</span>
+                <h3>Топ-10 по базам</h3>
+              </div>
+              <div class="legend" id="marketLegend"></div>
+            </div>
+            <div class="chart chart--stacked" id="marketStackChart"></div>
+          </div>
+        </div>
+
+        <div class="table-card" data-reveal>
+          <div class="table-card__bar table-card__bar--controls">
+            <div class="table-card__title">Полная таблица · лист 1.2</div>
+            <button class="btn btn--sm btn--outline" type="button" id="marketCsv">CSV</button>
+          </div>
+          <div class="table-scroll table-scroll--tall" id="marketTable"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- RAW / SOURCES -->
+    <section class="section section--dark" id="raw">
+      <div class="container">
+        <div class="section-head section-head--dark" data-reveal>
+          <div>
+            <span class="kicker">06 / Первоисточник</span>
+            <h2>Вся работа тезисно</h2>
+          </div>
+          <p class="section-head__note">Текст листа «Вся работа тезисно» — без правок и сокращений.</p>
+        </div>
+
+        <div class="summary-grid" id="summaryGrid"></div>
+
+        <div class="source-footer" data-reveal>
+          <div class="source-footer__sheets" id="sheetList"></div>
+          <div class="source-footer__actions">
+            <a class="btn btn--light" id="sourceLink" href="#" target="_blank" rel="noopener">Открыть Google Таблицу <span aria-hidden="true">↗</span></a>
+            <button class="btn btn--outline btn--on-dark" id="downloadJsonBottom" type="button">Скачать JSON со всеми данными</button>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="container footer__inner">
+      <span>© 2026 · Лабораторная работа №5</span>
+      <span>Данные не изменялись и не сокращались · <span class="gradient-text">WorkDo/CustDev</span></span>
+    </div>
+  </footer>
+
+  <script src="./data.js"></script>
+  <script src="./app.js"></script>
+</body>
+</html>

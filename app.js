@@ -1,0 +1,530 @@
+/* WorkDo/CustDev — renders every cell exported from the Google Sheet. */
+(function () {
+  'use strict';
+
+  document.documentElement.classList.add('js');
+
+  const DATA = window.SHEET_DATA;
+  const $ = (selector) => document.querySelector(selector);
+  const $$ = (selector) => Array.from(document.querySelectorAll(selector));
+
+  const COLORS = ['#3b82f6', '#10b981', '#8b5cf6', '#f59e0b'];
+  const SOURCE_COLORS = ['#3b82f6', '#10b981', '#8b5cf6', '#f59e0b'];
+  const PAGE_SIZE = 50;
+
+  function esc(value) {
+    return String(value == null ? '' : value)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+  }
+
+  function text(value) {
+    return String(value == null ? '' : value).trim();
+  }
+
+  function looseNumber(value) {
+    const digits = String(value == null ? '' : value).replace(/[\s\u00a0.\-]/g, '');
+    const n = Number(digits);
+    return Number.isFinite(n) ? n : 0;
+  }
+
+  function percentNumber(value) {
+    const n = parseFloat(String(value).replace(',', '.').replace('%', ''));
+    return Number.isFinite(n) ? n : 0;
+  }
+
+  function gradient(colors) {
+    return `linear-gradient(90deg, ${colors.join(', ')})`;
+  }
+
+  /* ── Small builders ───────────────────────────── */
+
+  function dataTable(headers, rows, options) {
+    const opts = options || {};
+    const cleanHead = headers.map((header, i) => {
+      const classes = [];
+      if (opts.sortable) classes.push('sortable');
+      if (opts.numeric && opts.numeric.indexOf(i) !== -1) classes.push('num');
+      return `<th class="${classes.join(' ')}" data-col="${i}">${esc(header)}</th>`;
+    }).join('');
+    const body = rows.map((row, rowIndex) => {
+      const cells = row.map((value, i) => {
+        let content = esc(value);
+        if (opts.linkColumn === i && value) {
+          content = `<a href="${esc(value)}" target="_blank" rel="noopener">${esc(value)}</a>`;
+        }
+        if (opts.profColumn === i) content = `<span class="prof">${esc(value)}</span>`;
+        const classes = [];
+        if (opts.numeric && opts.numeric.indexOf(i) !== -1) classes.push('num');
+        if (opts.indexColumn === i) classes.push('idx');
+        if (opts.profColumn === i) classes.push('prof-cell');
+        return `<td class="${classes.join(' ')}">${content}</td>`;
+      }).join('');
+      return `<tr data-row="${rowIndex}">${cells}</tr>`;
+    }).join('');
+    return `<table class="data-table"><thead><tr>${cleanHead}</tr></thead><tbody>${body}</tbody></table>`;
+  }
+
+  function barChart(items, options) {
+    const opts = options || {};
+    const max = opts.max || Math.max.apply(null, items.map((i) => i.value)) || 1;
+    return items.map((item) => {
+      const width = Math.max(2, (item.value / max) * 100);
+      const label = opts.link
+        ? `<a href="${esc(item.link)}" target="_blank" rel="noopener">${esc(item.label)}</a>`
+        : esc(item.label);
+      return `<div class="bar-row${opts.link ? ' bar-row--link' : ''}">
+        <div class="bar-row__label" title="${esc(item.label)}">${label}</div>
+        <div class="bar-track"><i class="bar-fill" style="--w:${width.toFixed(2)}%;${opts.color ? `--bar-grad:${opts.color};` : ''}"></i></div>
+        <div class="bar-row__value">${esc(item.display)}</div>
+      </div>`;
+    }).join('');
+  }
+
+  function stackedChart(items, options) {
+    const opts = options || {};
+    const max = Math.max.apply(null, items.map((i) => i.total)) || 1;
+    return items.map((item) => {
+      const segments = item.parts.map((value, i) => {
+        const width = (value / max) * 100;
+        return `<i class="stack-seg" style="--w:${width.toFixed(3)}%;background:${opts.colors[i % opts.colors.length]}" title="${esc(opts.partNames[i])}: ${esc(value)}"></i>`;
+      }).join('');
+      return `<div class="stack-row">
+        <div class="stack-row__label" title="${esc(item.label)}">${esc(item.label)}</div>
+        <div class="stack-bar">${segments}</div>
+        <div class="stack-row__value">${esc(item.display)}</div>
+      </div>`;
+    }).join('');
+  }
+
+  function legend(names, colors) {
+    return names.map((name, i) => `<span class="legend-item"><i style="background:${colors[i]}"></i>${esc(name)}</span>`).join('');
+  }
+
+  function csv(rows) {
+    return rows.map((row) => row.map((cell) => {
+      const value = String(cell == null ? '' : cell);
+      return /[",\n;]/.test(value) ? `"${value.replace(/"/g, '""')}"` : value;
+    }).join(';')).join('\r\n');
+  }
+
+  function download(filename, content, type, bom) {
+    const blob = new Blob([(bom ? '\ufeff' : '') + content], { type: type || 'text/plain;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = filename;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1500);
+  }
+
+  /* ── Header, hero, stats ──────────────────────── */
+
+  function renderHero() {
+    const summary = DATA.summary;
+    $('#heroDate').textContent = summary[0];
+    $('#heroLab').textContent = summary[1];
+    $('#heroTitle').textContent = DATA.meta.title;
+    document.title = `${DATA.meta.title} · Занимательная информатика`;
+    $('#sourceLink').href = DATA.meta.source;
+  }
+
+  const STATS = [
+    { icon: '#', value: '40', label: 'каналов в выборке', accent: '#3b82f6' },
+    { icon: '−', value: '15', label: 'каналов отсеялись при проверке', accent: '#ec4899' },
+    { icon: '✉', value: '27-343', label: 'сообщений собрано', accent: '#8b5cf6' },
+    { icon: '⌫', value: '12-774', label: 'отсеяно как спам и дубликаты', accent: '#f59e0b' },
+    { icon: '✓', value: '14-569', label: 'сообщений осталось в базе', accent: '#10b981' },
+    { icon: '★', value: '6332', label: 'вакансий найдено', accent: '#14b8a6' },
+    { icon: '⌘', value: '336', label: 'профессий выявлено', accent: '#3b82f6' },
+    { icon: '◎', value: '21', label: 'рынок работы', accent: '#10b981' },
+  ];
+
+  function renderStats() {
+    $('#statsGrid').innerHTML = STATS.map((stat, i) => `
+      <article class="stat-card" data-reveal style="--card-accent:${stat.accent};--card-tint:${stat.accent}18;--card-solid:${stat.accent};transition-delay:${i * 45}ms">
+        <div class="stat-card__icon">${esc(stat.icon)}</div>
+        <div class="stat-card__value">${esc(stat.value)}</div>
+        <div class="stat-card__label">${esc(stat.label)}</div>
+      </article>`).join('');
+
+    const tickerContent = STATS.map((stat) => `<span class="ticker-item"><b>${esc(stat.value)}</b> ${esc(stat.label)}</span>`).join('');
+    $('#heroTicker').innerHTML = tickerContent + tickerContent;
+
+    const steps = [
+      { value: '27-343', label: 'сообщений собрано', color: '#3b82f6' },
+      { value: '14-569', label: 'после отсева спама', color: '#8b5cf6' },
+      { value: '6332', label: 'вакансий найдено', color: '#10b981' },
+      { value: '336', label: 'профессий', color: '#14b8a6' },
+      { value: '21', label: 'рынок работы', color: '#f59e0b' },
+    ];
+    const max = looseNumber(steps[0].value);
+    $('#funnel').innerHTML = steps.map((step) => `
+      <div class="funnel-step">
+        <div class="funnel-step__bar" style="--step-grad:linear-gradient(90deg, ${step.color}, ${step.color}66)"></div>
+        <div class="funnel-step__num">${esc(step.value)}</div>
+        <div class="funnel-step__label">${esc(step.label)}</div>
+      </div>`).join('');
+    void max;
+  }
+
+  /* ── Goals and results ────────────────────────── */
+
+  function renderGoals() {
+    const summary = DATA.summary;
+    $('#goalsTitle').textContent = summary[2];
+    const gradients = [
+      'linear-gradient(135deg,#3b82f6,#60a5fa)',
+      'linear-gradient(135deg,#8b5cf6,#c084fc)',
+      'linear-gradient(135deg,#10b981,#34d399)',
+      'linear-gradient(135deg,#f59e0b,#fbbf24)',
+      'linear-gradient(135deg,#14b8a6,#2dd4bf)',
+    ];
+    $('#goalsGrid').innerHTML = summary.slice(3, 8).map((line, i) => {
+      const match = line.match(/^(\d+)\)\s*(.*)$/);
+      const number = match ? match[1] : String(i + 1);
+      const body = match ? match[2] : line;
+      return `<article class="goal-card" style="--goal-grad:${gradients[i]}">
+        <div class="goal-card__num">${esc(number)}</div>
+        <span class="goal-card__spark" aria-hidden="true">${['✦', '⌁', '◎', '⌘', '★'][i]}</span>
+        <div class="goal-card__text">${esc(body)}</div>
+      </article>`;
+    }).join('');
+
+    $('#resultsTitle').textContent = summary[8];
+    const items = summary.slice(9, 14).map((line, i) => {
+      const match = line.match(/^(\d+)\)\s*(.*)$/);
+      return `<div class="result-item${i === 4 ? ' result-item--highlight' : ''}">
+        <span class="result-item__num">${match ? esc(match[1]) : i + 1}</span>
+        <div>${esc(match ? match[2] : line)}${i === 4 ? `
+          <div class="top-market-chips">${summary.slice(14, 17).map((market, n) => `<span class="top-market-chip"><b>${n + 1}.</b>${esc(market)}</span>`).join('')}</div>` : ''}</div>
+      </div>`;
+    });
+    items.push(`<div class="result-item result-item--highlight"><span class="result-item__num">+</span><div>${esc(summary[17])}</div></div>`);
+    const last = summary[18].match(/^(\d+)\)\s*(.*)$/);
+    items.push(`<div class="result-item"><span class="result-item__num">${esc(last ? last[1] : '6')}</span><div>${esc(last ? last[2] : summary[18])}</div></div>`);
+    $('#resultsList').innerHTML = items.join('');
+  }
+
+  /* ── Channels ─────────────────────────────────── */
+
+  const channelsState = { group: 0 };
+
+  function renderChannels() {
+    const channels = DATA.channels;
+    $('#channelsDate').textContent = channels.date;
+    $('#notesTitle').textContent = channels.notesTitle;
+    $('#notesList').classList.add('notes-list--plain');
+    $('#notesList').innerHTML = channels.notes.map((note) => `<div>${esc(note)}</div>`).join('');
+
+    $('#channelTabs').innerHTML = channels.groups.map((group, i) =>
+      `<button type="button" class="tab${i === 0 ? ' is-active' : ''}" data-group="${i}" role="tab" aria-selected="${i === 0}">${esc(group.title)} <span style="opacity:.5">${group.rows.length}</span></button>`
+    ).join('');
+    $$('#channelTabs .tab').forEach((button) => {
+      button.addEventListener('click', () => {
+        channelsState.group = Number(button.dataset.group);
+        $$('#channelTabs .tab').forEach((tab) => {
+          tab.classList.toggle('is-active', tab === button);
+          tab.setAttribute('aria-selected', String(tab === button));
+        });
+        renderChannelTable();
+      });
+    });
+    renderChannelTable();
+
+    const all = channels.groups.flatMap((group) => group.rows.map((row) => ({
+      label: text(row[0]), link: text(row[1]), audience: text(row[2]), value: looseNumber(row[2]),
+    })));
+    const top = all.sort((a, b) => b.value - a.value).slice(0, 10);
+    $('#audienceChart').innerHTML = barChart(top, { link: true });
+  }
+
+  function renderChannelTable() {
+    const group = DATA.channels.groups[channelsState.group];
+    $('#channelTableTitle').textContent = `Группа «${group.title}»`;
+    $('#channelCount').textContent = `${group.rows.length} каналов`;
+    $('#channelTable').innerHTML = dataTable(group.headers, group.rows, { linkColumn: 1, numeric: group.headers.length === 4 ? [2, 3] : [2] });
+  }
+
+  /* ── Sources / top professions ───────────────── */
+
+  function renderSources() {
+    $('#professionsDate').textContent = `Данные листа 1.1 · ${DATA.professions.date}`;
+    const totals = DATA.top15.totals;
+    const names = totals.map((row) => row[0]);
+    $('#sourceLegend').innerHTML = legend(names, SOURCE_COLORS);
+    $('#sourceTable').innerHTML = `<div class="table-scroll"><table class="source-table">
+      <thead><tr>${DATA.top15.totalsHeaders.map((h) => `<th style="text-align:left;padding:8px;font-size:11px;color:var(--muted)">${esc(h)}</th>`).join('')}</tr></thead>
+      <tbody>${totals.map((row, i) => `<tr>${row.map((cell, j) => `<td${j === 0 ? '' : ' class="num"'}>${j === 0 ? `<span class="source-dot" style="background:${SOURCE_COLORS[i]}"></span>` : ''}${esc(cell)}</td>`).join('')}</tr>`).join('')}</tbody>
+    </table></div>`;
+
+    let mode = 'total';
+    const drawDonut = () => {
+      const column = mode === 'total' ? 2 : 4;
+      const values = totals.map((row) => looseNumber(row[column]));
+      const total = values.reduce((sum, value) => sum + value, 0) || 1;
+      let offset = 0;
+      const radius = 88;
+      const circumference = 2 * Math.PI * radius;
+      const segments = values.map((value, i) => {
+        const length = (value / total) * circumference;
+        const segment = `<circle class="donut-seg" cx="120" cy="120" r="${radius}" stroke="${SOURCE_COLORS[i]}"
+          stroke-dasharray="${length.toFixed(2)} ${(circumference - length).toFixed(2)}"
+          stroke-dashoffset="${(-offset).toFixed(2)}"><title>${esc(names[i])}: ${esc(totals[i][column])}</title></circle>`;
+        offset += length;
+        return segment;
+      }).join('');
+      $('#sourceDonut').innerHTML = `<svg viewBox="0 0 240 240" role="img" aria-label="Диаграмма источников">
+        <circle class="donut-track" cx="120" cy="120" r="${radius}"></circle>${segments}</svg>
+        <div class="donut-center"><b>${String(total).replace(/\B(?=(\d{3})+(?!\d))/g, ' ')}</b><span>${mode === 'total' ? 'всего сообщений' : 'после очистки'}</span></div>`;
+      const chart = $('#sourceDonut').closest('.panel').querySelector('.source-layout');
+      chart.classList.remove('in');
+      requestAnimationFrame(() => chart.classList.add('in'));
+    };
+    $$('#sourceToggle button').forEach((button) => {
+      button.addEventListener('click', () => {
+        mode = button.dataset.mode;
+        $$('#sourceToggle button').forEach((b) => b.classList.toggle('is-active', b === button));
+        drawDonut();
+      });
+    });
+    drawDonut();
+  }
+
+  function renderTop15() {
+    $('#top15Title').textContent = 'Топ-15 профессий по четырём базам';
+    $('#top15Description').textContent = DATA.top15.description;
+    $('#top15Tables').innerHTML = DATA.top15.top.map((table, i) => `
+      <div class="mini-table" style="border-top:3px solid ${SOURCE_COLORS[i]}">
+        <h4>${esc(table.base)}</h4>
+        <ol>${table.rows.map((row) => `<li><span title="${esc(row[1])}">${esc(row[1])}</span><b>${esc(row[0])}</b></li>`).join('')}</ol>
+      </div>`).join('');
+  }
+
+  const professionState = { query: '', sortCol: 0, sortDir: 1, page: 1, size: PAGE_SIZE };
+
+  function professionRows() {
+    const rows = DATA.professions.rows.filter((row) =>
+      professionState.query === '' || text(row[1]).toLowerCase().includes(professionState.query)
+    );
+    const col = professionState.sortCol;
+    const dir = professionState.sortDir;
+    return rows.slice().sort((a, b) => {
+      if (typeof a[col] === 'number' && typeof b[col] === 'number') return (a[col] - b[col]) * dir;
+      return String(a[col]).localeCompare(String(b[col]), 'ru') * dir;
+    });
+  }
+
+  function renderProfessionTable() {
+    const rows = professionRows();
+    const size = professionState.size;
+    const pages = Math.max(1, Math.ceil(rows.length / size));
+    professionState.page = Math.min(professionState.page, pages);
+    const start = (professionState.page - 1) * size;
+    const visible = rows.slice(start, start + size);
+    $('#professionTable').innerHTML = dataTable(DATA.professions.headers, visible, {
+      sortable: true, numeric: [0, 2, 3, 4, 5, 6], profColumn: 1,
+    });
+    $$('#professionTable th.sortable').forEach((th) => {
+      const col = Number(th.dataset.col);
+      th.classList.toggle('is-asc', col === professionState.sortCol && professionState.sortDir === 1);
+      th.classList.toggle('is-desc', col === professionState.sortCol && professionState.sortDir === -1);
+      th.addEventListener('click', () => {
+        if (professionState.sortCol === col) professionState.sortDir *= -1;
+        else { professionState.sortCol = col; professionState.sortDir = 1; }
+        professionState.page = 1;
+        renderProfessionTable();
+      });
+    });
+
+    const from = rows.length ? start + 1 : 0;
+    const to = Math.min(start + size, rows.length);
+    const buttons = [];
+    buttons.push(`<button type="button" data-page="prev" ${professionState.page === 1 ? 'disabled' : ''}>←</button>`);
+    const windowStart = Math.max(1, Math.min(professionState.page - 2, pages - 4));
+    for (let p = windowStart; p <= Math.min(pages, windowStart + 4); p += 1) {
+      buttons.push(`<button type="button" data-page="${p}" class="${p === professionState.page ? 'is-active' : ''}">${p}</button>`);
+    }
+    buttons.push(`<button type="button" data-page="next" ${professionState.page === pages ? 'disabled' : ''}>→</button>`);
+    buttons.push(`<button type="button" data-page="all">${size === PAGE_SIZE ? 'Все строки' : 'По 50'}</button>`);
+    $('#professionPagination').innerHTML = `<span class="pagination__info">Показано ${from}–${to} из ${rows.length}</span>
+      <div class="pagination__controls">${buttons.join('')}</div>`;
+    $$('#professionPagination button').forEach((button) => {
+      button.addEventListener('click', () => {
+        const action = button.dataset.page;
+        if (action === 'prev') professionState.page -= 1;
+        else if (action === 'next') professionState.page += 1;
+        else if (action === 'all') {
+          professionState.size = professionState.size === PAGE_SIZE ? 99999 : PAGE_SIZE;
+          professionState.page = 1;
+        } else professionState.page = Number(action);
+        renderProfessionTable();
+      });
+    });
+  }
+
+  function renderProfessionChart() {
+    const rows = DATA.professions.rows.slice(0, 12);
+    $('#professionChart').innerHTML = stackedChart(rows.map((row) => ({
+      label: row[1], parts: row.slice(2, 6), total: row[6], display: row[6],
+    })), { colors: SOURCE_COLORS, partNames: DATA.professions.headers.slice(2, 6) });
+  }
+
+  /* ── Markets ──────────────────────────────────── */
+
+  function renderMarkets() {
+    const markets = DATA.markets;
+    $('#marketsDescription').textContent = markets.description;
+    const shares = markets.rows.map((row) => ({
+      label: row[1], value: percentNumber(row[2]), display: row[2],
+    }));
+    $('#marketShareChart').innerHTML = barChart(shares, { color: 'linear-gradient(90deg,#3b82f6,#10b981)' });
+
+    const top = markets.rows.slice().sort((a, b) => b[3] - a[3]).slice(0, 10);
+    $('#marketLegend').innerHTML = legend(markets.headers.slice(4), SOURCE_COLORS);
+    $('#marketStackChart').innerHTML = stackedChart(top.map((row) => ({
+      label: row[1], parts: row.slice(4, 8), total: row[3], display: row[3],
+    })), { colors: SOURCE_COLORS, partNames: markets.headers.slice(4) });
+
+    $('#marketTable').innerHTML = dataTable(markets.headers, markets.rows, {
+      numeric: [0, 2, 3, 4, 5, 6, 7], indexColumn: 0, profColumn: 1,
+    });
+  }
+
+  /* ── Summary and downloads ────────────────────── */
+
+  function renderSummary() {
+    const summary = DATA.summary;
+    const tags = ['Дата', 'Заголовок', 'Раздел', 'Цель 1', 'Цель 2', 'Цель 3', 'Цель 4', 'Цель 5',
+      'Раздел', 'Итог 1', 'Итог 2', 'Итог 3', 'Итог 4', 'Итог 5', 'Топ рынков 1', 'Топ рынков 2',
+      'Топ рынков 3', 'Наблюдение', 'Итог 6'];
+    $('#summaryGrid').innerHTML = summary.map((line, i) => `
+      <div class="summary-item${i === 1 ? ' summary-item--title' : ''}">
+        <span class="summary-item__tag">${esc(tags[i] || ('Строка ' + (i + 1)))}</span>
+        ${esc(line)}
+      </div>`).join('');
+    $('#sheetList').innerHTML = DATA.meta.sheets.map((name) => `<span class="sheet-chip">${esc(name)}</span>`).join('');
+  }
+
+  function allCsv() {
+    const rows = [];
+    const section = (title) => rows.push([title], []);
+    section('Лист: Вся работа тезисно');
+    DATA.summary.forEach((line) => rows.push([line]));
+    rows.push([]);
+    section(`Лист: 1.1 (${DATA.professions.date})`);
+    rows.push(DATA.professions.headers, ...DATA.professions.rows);
+    rows.push([]);
+    section('Лист: 1.1.1');
+    DATA.channels.groups.forEach((group) => {
+      rows.push([group.title], group.headers, ...group.rows, []);
+    });
+    rows.push([DATA.channels.notesTitle], ...DATA.channels.notes, []);
+    section('Лист: 1.1.2');
+    rows.push(DATA.top15.totalsHeaders, ...DATA.top15.totals, []);
+    rows.push(DATA.top15.baseHeaders, ...DATA.top15.baseRows, []);
+    DATA.top15.top.forEach((table) => {
+      rows.push([table.base], ...table.rows, []);
+    });
+    section('Лист: 1.2');
+    rows.push(DATA.markets.headers, ...DATA.markets.rows);
+    return csv(rows);
+  }
+
+  function bindDownloads() {
+    ['#downloadJson', '#downloadJsonBottom'].forEach((selector) => {
+      $(selector).addEventListener('click', () => download('workdocustdev-data.json', JSON.stringify(DATA, null, 2), 'application/json;charset=utf-8', false));
+    });
+    $('#downloadCsv').addEventListener('click', () => download('workdocustdev-all-data.csv', allCsv(), 'text/csv;charset=utf-8', true));
+    $('#professionCsv').addEventListener('click', () => download('professions-1.1.csv', csv([DATA.professions.headers, ...DATA.professions.rows]), 'text/csv;charset=utf-8', true));
+    $('#marketCsv').addEventListener('click', () => download('markets-1.2.csv', csv([DATA.markets.headers, ...DATA.markets.rows]), 'text/csv;charset=utf-8', true));
+  }
+
+  /* ── Interactions ─────────────────────────────── */
+
+  function bindUI() {
+    const header = $('#siteHeader');
+    const progress = $('#scrollProgress');
+    const menuToggle = $('#menuToggle');
+    const nav = $('#nav');
+
+    const onScroll = () => {
+      header.classList.toggle('is-scrolled', window.scrollY > 24);
+      const height = document.documentElement.scrollHeight - window.innerHeight;
+      progress.style.transform = `scaleX(${height > 0 ? window.scrollY / height : 0})`;
+    };
+    window.addEventListener('scroll', onScroll, { passive: true });
+    onScroll();
+
+    menuToggle.addEventListener('click', () => {
+      const open = nav.classList.toggle('is-open');
+      menuToggle.setAttribute('aria-expanded', String(open));
+    });
+    nav.addEventListener('click', (event) => {
+      if (event.target.tagName === 'A') nav.classList.remove('is-open');
+    });
+
+    const search = $('#professionSearch');
+    search.addEventListener('input', () => {
+      professionState.query = text(search.value).toLowerCase();
+      professionState.page = 1;
+      renderProfessionTable();
+    });
+
+    if (window.matchMedia('(pointer: fine)').matches) {
+      let frame = 0;
+      let x = 0;
+      let y = 0;
+      let target = null;
+      const paint = () => {
+        frame = 0;
+        if (!target) return;
+        const rect = target.getBoundingClientRect();
+        target.style.setProperty('--gx', `${((x - rect.left) / rect.width) * 100}%`);
+        target.style.setProperty('--gy', `${((y - rect.top) / rect.height) * 100}%`);
+      };
+      window.addEventListener('mousemove', (event) => {
+        target = event.target.closest ? event.target.closest('.cursor-gradient') : null;
+        if (!target) return;
+        x = event.clientX;
+        y = event.clientY;
+        if (!frame) frame = requestAnimationFrame(paint);
+      }, { passive: true });
+    }
+
+    const observer = new IntersectionObserver((entries) => {
+      entries.forEach((entry) => {
+        if (entry.isIntersecting) {
+          entry.target.classList.add('in');
+          observer.unobserve(entry.target);
+        }
+      });
+    }, { threshold: 0.08, rootMargin: '0px 0px -5% 0px' });
+    $$('[data-reveal], .chart, .source-layout').forEach((element) => observer.observe(element));
+
+    const sectionObserver = new IntersectionObserver((entries) => {
+      entries.forEach((entry) => {
+        if (!entry.isIntersecting) return;
+        $$('#nav a').forEach((link) => link.classList.toggle('is-active', link.getAttribute('href') === `#${entry.target.id}`));
+      });
+    }, { rootMargin: '-40% 0px -50% 0px' });
+    $$('main section[id]').forEach((section) => sectionObserver.observe(section));
+  }
+
+  /* ── Boot ─────────────────────────────────────── */
+
+  renderHero();
+  renderStats();
+  renderGoals();
+  renderChannels();
+  renderSources();
+  renderTop15();
+  renderProfessionChart();
+  renderProfessionTable();
+  renderMarkets();
+  renderSummary();
+  bindDownloads();
+  bindUI();
+})();
