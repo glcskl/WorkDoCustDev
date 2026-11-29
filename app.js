@@ -260,6 +260,9 @@
   ];
   const DOT_COLORS = RELIEF_COLORS;
   const MAP_STYLE = 'https://tiles.openfreemap.org/styles/dark';
+  const CITY_CHARSET = Array.from(new Set(
+    'АБВГДЕЁЖЗИЙКЛМНОПРСТУФХЦЧШЩЪЫЬЭЮЯабвгдеёжзийклмнопрстуфхцчшщъыьэюя -'
+  ));
   const MAP_HOME = { center: [93, 56], zoom: 2.15, pitch: 40.5, bearing: -27 };
   // Extra reference points for the chaotic relief around million-plus cities.
   const MILLION_CITIES = [
@@ -467,6 +470,7 @@
         getPixelOffset: [0, 14],
         fontFamily: 'Inter, Arial, sans-serif',
         fontWeight: 600,
+        characterSet: CITY_CHARSET,
         background: true,
         getBackgroundColor: [13, 15, 19, 185],
         backgroundPadding: [5, 3, 5, 3],
