@@ -338,6 +338,8 @@
 
   let mapOverlay = null;
   let mapMode = 'relief';
+  let focusedCity = null;
+  let focusCity = () => {};
 
   function hashNoise(a, b) {
     const value = Math.sin(a * 12.9898 + b * 78.233) * 43758.5453;
@@ -346,6 +348,13 @@
 
   function formatNumber(value) {
     return String(value).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
+  }
+
+  // Stamps the copied deck.gl London cluster around one city.
+  function stampPattern(points, lon, lat, regLon, regLat, coreLon, coreLat) {
+    const pattern = window.CITY_PATTERN || { core: [], region: [] };
+    pattern.region.forEach(([u, v]) => points.push([lon + u * regLon, lat + v * regLat, 1]));
+    pattern.core.forEach(([u, v]) => points.push([lon + u * coreLon, lat + v * coreLat, 1]));
   }
 
   function cityData() {
@@ -411,12 +420,14 @@
       }
     });
 
-    // The actual London cluster from the deck.gl example, scaled to our hexagon size.
-    const pattern = window.CITY_PATTERN || { core: [], region: [] };
-    MILLION_CITIES.forEach(([, lon, lat]) => {
-      pattern.region.forEach(([u, v]) => points.push([lon + u * 0.5, lat + v * 0.29, 1]));
-      pattern.core.forEach(([u, v]) => points.push([lon + u * 0.1, lat + v * 0.058, 1]));
+    // The actual deck.gl London cluster: scaled for the overview, native scale in focus mode.
+    MILLION_CITIES.forEach(([name, lon, lat]) => {
+      if (focusedCity && focusedCity.name === name) return;
+      stampPattern(points, lon, lat, 0.5, 0.29, 0.1, 0.058);
     });
+    if (focusedCity) {
+      stampPattern(points, focusedCity.lon, focusedCity.lat, 0.146, 0.09, 0.029, 0.018);
+    }
     return points;
   }
 
@@ -471,8 +482,8 @@
         getElevationWeight: 1,
         elevationAggregation: 'SUM',
         elevationRange: [0, 3000],
-        elevationScale: 28,
-        radius: 6700,
+        elevationScale: focusedCity ? 50 : 28,
+        radius: focusedCity ? 2000 : 6700,
         coverage: 0.7,
         upperPercentile: 100,
         colorRange: RELIEF_COLORS,
@@ -589,7 +600,7 @@
     const geo = DATA.geo;
     const dotCount = DATA.dotmap.fill.length + DATA.dotmap.border.length;
     $('#mapDescription').textContent = `${formatNumber(dotCount)} точек превращаются в 3D-рельеф: вытянутые гексагоны с подсветкой поверх контуров России и Беларуси. ${geo.matched} каналов привязаны к городам из названий, ${geo.unmatched} — без явного города.`;
-    $('#mapHint').textContent = 'Зажмите Shift и потяните, чтобы повернуть карту. Наведите на ячейку или город для деталей.';
+    $('#mapHint').textContent = 'Кликните по городу или «Как в примере», чтобы увидеть рельеф в масштабе deck.gl. Зажмите Shift и потяните, чтобы повернуть карту.';
     renderCityGrid();
 
     const canvas = $('#deckMap');
@@ -621,15 +632,30 @@
       });
       map.once('load', () => canvas.classList.add('is-ready'));
 
+      let refresh = () => {};
       mapOverlay = new window.deck.MapboxOverlay({
         interleaved: false,
         layers: dotLayers(mapMode),
         getTooltip: mapTooltip,
+        onClick: (info) => focusCity(info),
         effects: [buildLighting()],
       });
       map.addControl(mapOverlay);
 
-      const refresh = () => mapOverlay.setProps({ layers: dotLayers(mapMode) });
+      refresh = () => mapOverlay.setProps({ layers: dotLayers(mapMode) });
+
+      focusCity = (info) => {
+        const city = info && info.object;
+        if (!city || city.kind !== 'city') return;
+        focusedCity = { name: city.name, lon: city.lon, lat: city.lat };
+        mapMode = 'relief';
+        $$('#mapMetric button').forEach((b) => b.classList.toggle('is-active', b.dataset.metric === 'relief'));
+        map.flyTo({
+          center: city.position, zoom: 6.6, pitch: MAP_HOME.pitch, bearing: MAP_HOME.bearing,
+          duration: 900,
+        });
+        refresh();
+      };
 
       $$('#mapMetric button').forEach((button) => {
         button.addEventListener('click', () => {
@@ -641,8 +667,18 @@
 
       $('#mapZoomIn').addEventListener('click', () => map.zoomIn({ duration: 350 }));
       $('#mapZoomOut').addEventListener('click', () => map.zoomOut({ duration: 350 }));
-      $('#mapReset').addEventListener('click', () => map.jumpTo({
-        center: MAP_HOME.center, zoom: MAP_HOME.zoom, pitch: MAP_HOME.pitch, bearing: MAP_HOME.bearing,
+      $('#mapReset').addEventListener('click', () => {
+        focusedCity = null;
+        map.jumpTo({
+          center: MAP_HOME.center, zoom: MAP_HOME.zoom, pitch: MAP_HOME.pitch, bearing: MAP_HOME.bearing,
+        });
+        refresh();
+      });
+
+      $('#mapExample').addEventListener('click', () => focusCity({
+        object: {
+          kind: 'city', name: 'Москва', lon: 37.6173, lat: 55.7558, position: [37.6173, 55.7558],
+        },
       }));
     } catch (error) {
       fallback.hidden = false;
