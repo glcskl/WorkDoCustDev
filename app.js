@@ -376,53 +376,52 @@
     const points = [];
     DATA.dotmap.fill.forEach((d) => {
       const scatter = hashNoise(d[0] + 4.7, d[1] + 9.1);
-      if (scatter > 0.06) return; // mostly black space, only rare specks
-      points.push([d[0], d[1], 1 + Math.floor(scatter * 20)]);
-      const lon = d[0] + (hashNoise(d[1], d[0]) - 0.5) * 0.16;
-      const lat = d[1] + (hashNoise(d[0], d[1]) - 0.5) * 0.09;
-      points.push([lon, lat, 1 + Math.floor(hashNoise(lon, lat) * 8)]);
+      if (scatter > 0.03) return; // bald map: only rare single specks
+      points.push([d[0], d[1], 1 + Math.floor(scatter * 30)]);
     });
     DATA.dotmap.border.forEach((d) => {
-      if (hashNoise(d[1] + 2.2, d[0] + 5.5) > 0.04) return;
-      points.push([d[0], d[1], 1 + Math.floor(hashNoise(d[1], d[0]) * 6)]);
+      if (hashNoise(d[1] + 2.2, d[0] + 5.5) > 0.02) return;
+      points.push([d[0], d[1], 1 + Math.floor(hashNoise(d[1], d[0]) * 5)]);
     });
 
     const { regular, major } = cityData();
     regular.concat(major).forEach((city, ci) => {
-      for (let i = 0; i < 30; i++) {
+      const count = city.major ? 70 : 26;
+      const spread = city.major ? 0.22 : 0.14;
+      for (let i = 0; i < count; i++) {
         const angle = hashNoise(i + ci * 17, 3.3) * Math.PI * 2;
-        const distance = Math.pow(hashNoise(i * 3, ci + 7), 1.6) * 0.25;
+        const distance = Math.pow(hashNoise(i * 3, ci + 7), 1.4) * spread;
         points.push([
           city.lon + Math.cos(angle) * distance,
           city.lat + Math.sin(angle) * distance * 0.7,
-          2 + Math.floor(hashNoise(i + ci, 11) * 8),
+          1 + Math.floor(hashNoise(i + ci, 11) * (city.major ? 6 : 4)),
         ]);
       }
     });
 
-    // Agglomerations: a core plus a couple of smaller satellites per million city.
+    // Agglomerations: dense compact core plus two smaller satellites per million city.
     MILLION_CITIES.forEach(([, lon, lat], ci) => {
-      for (let i = 0; i < 110; i++) {
+      for (let i = 0; i < 260; i++) {
         const angle = hashNoise(i * 5 + ci, 19) * Math.PI * 2;
-        const distance = Math.pow(hashNoise(i + ci * 23, 41), 1.8) * 0.75;
+        const distance = Math.pow(hashNoise(i + ci * 23, 41), 0.8) * 0.4;
         points.push([
           lon + Math.cos(angle) * distance,
-          lat + Math.sin(angle) * distance * 0.68,
-          2 + Math.floor(hashNoise(i, ci + 2) * 10),
+          lat + Math.sin(angle) * distance * 0.6,
+          1 + Math.floor(hashNoise(i, ci + 2) * 5),
         ]);
       }
       for (let s = 0; s < 2; s++) {
         const angle = hashNoise(ci * 3 + s, 77) * Math.PI * 2;
-        const offset = 0.5 + hashNoise(ci + s, 31) * 0.7;
+        const offset = 0.42 + hashNoise(ci + s, 31) * 0.3;
         const slon = lon + Math.cos(angle) * offset;
-        const slat = lat + Math.sin(angle) * offset * 0.68;
-        for (let i = 0; i < 25; i++) {
+        const slat = lat + Math.sin(angle) * offset * 0.6;
+        for (let i = 0; i < 70; i++) {
           const localAngle = hashNoise(i + s * 40, ci + 5) * Math.PI * 2;
-          const localDist = hashNoise(i * 7, s + ci) * 0.22;
+          const localDist = hashNoise(i * 7, s + ci) * 0.15;
           points.push([
             slon + Math.cos(localAngle) * localDist,
             slat + Math.sin(localAngle) * localDist * 0.7,
-            2 + Math.floor(hashNoise(i + s, ci) * 7),
+            1 + Math.floor(hashNoise(i + s, ci) * 4),
           ]);
         }
       }
@@ -482,8 +481,8 @@
         elevationAggregation: 'SUM',
         elevationDomain: [0, 100],
         elevationRange: [0, 3000],
-        elevationScale: 110,
-        radius: 26000,
+        elevationScale: 28,
+        radius: 6700,
         coverage: 0.7,
         upperPercentile: 100,
         colorRange: RELIEF_COLORS,
