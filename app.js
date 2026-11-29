@@ -423,7 +423,8 @@
     // The actual deck.gl London cluster: scaled for the overview, native scale in focus mode.
     MILLION_CITIES.forEach(([name, lon, lat]) => {
       if (focusedCity && focusedCity.name === name) return;
-      stampPattern(points, lon, lat, 0.5, 0.29, 0.1, 0.058);
+      // ~200 km on screen at zoom 2.15, the same footprint as the example's 10 km at zoom 6.6.
+      stampPattern(points, lon, lat, 3.0, 1.8, 0.6, 0.35);
     });
     if (focusedCity) {
       stampPattern(points, focusedCity.lon, focusedCity.lat, 0.146, 0.09, 0.029, 0.018);
@@ -482,8 +483,9 @@
         getElevationWeight: 1,
         elevationAggregation: 'SUM',
         elevationRange: [0, 3000],
-        elevationScale: focusedCity ? 50 : 28,
-        radius: focusedCity ? 2000 : 6700,
+        // Keep the same on-screen cell size as the example: 2000 m at zoom 6.6 ≈ 40 km at zoom 2.15.
+        elevationScale: focusedCity ? 50 : 600,
+        radius: focusedCity ? 2000 : 40000,
         coverage: 0.7,
         upperPercentile: 100,
         colorRange: RELIEF_COLORS,
