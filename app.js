@@ -731,7 +731,7 @@
   }
 
   function renderTop15() {
-    $('#top15Title').textContent = 'Топ-15 профессий по четырём базам';
+    $('#top15Title').textContent = 'Топ-15 сегментов по базам CD';
     $('#top15Description').textContent = DATA.top15.description;
     $('#top15Tables').innerHTML = DATA.top15.top.map((table, i) => `
       <div class="mini-table" style="border-top:3px solid ${SOURCE_COLORS[i]}">
