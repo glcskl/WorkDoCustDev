@@ -264,7 +264,7 @@
 
   let mapOverlay = null;
   let mapMode = 'relief';
-  let hexRadius = 175000;
+  let hexRadius = 25000;
   let hexCoverage = 0.7;
   let hexPercentile = 100;
 
@@ -360,7 +360,7 @@
         getElevationWeight: (d) => d[2],
         elevationAggregation: 'SUM',
         elevationRange: [0, 3000],
-        elevationScale: 12000,
+        elevationScale: 600,
         radius: hexRadius,
         coverage: hexCoverage,
         upperPercentile: hexPercentile,
