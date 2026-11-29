@@ -35,13 +35,13 @@ chan = sheet(2)
 chan_expected = []
 for start, end in [(3, 14), (15, 25), (26, 36), (37, 47)]:
     for i in range(start, end):
-        c = cells(chan[i])[:5]
-        if c[1]:
+        c = cells(chan[i])[1:5]
+        if c[0]:
             chan_expected.append([x for x in c[:4] if x not in (None, '')])
 chan_actual = []
 for group in data['channels']['groups']:
     for row in group['rows']:
-        chan_actual.append([x for x in row[:4] if x not in (None, '')])
+        chan_actual.append([x for x in row if x not in (None, '')])
 checks.append(('channels', chan_expected == chan_actual))
 checks.append(('channel notes', [cells(chan[i])[5] for i in range(1, 5)] ==
                [data['channels']['notesTitle']] + data['channels']['notes']))

@@ -245,7 +245,152 @@
     const group = DATA.channels.groups[channelsState.group];
     $('#channelTableTitle').textContent = `Группа «${group.title}»`;
     $('#channelCount').textContent = `${group.rows.length} каналов`;
-    $('#channelTable').innerHTML = dataTable(group.headers, group.rows, { linkColumn: 1, numeric: group.headers.length === 4 ? [2, 3] : [2] });
+    $('#channelTable').innerHTML = dataTable(group.headers, group.rows, {
+      linkColumn: 1,
+      numeric: group.headers[3] === 'Сообщений' ? [2, 3] : [2],
+    });
+  }
+
+  /* ── deck.gl hexagon map of Russia ───────────── */
+
+  let mapOverlay = null;
+  let mapInstance = null;
+  let mapMetric = 'channels';
+
+  function formatNumber(value) {
+    return String(value).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
+  }
+
+  function mapPoints() {
+    const points = [];
+    DATA.geo.cities.forEach((city) => {
+      city.items.forEach((item, i) => {
+        const angle = (i + 1) * 2.399963;
+        const spread = 0.1 + (i % 3) * 0.07;
+        points.push({
+          position: [city.lon + Math.cos(angle) * spread, city.lat + Math.sin(angle) * spread],
+          city: city.name,
+          title: item.title,
+          group: item.group,
+          audience: item.audience,
+        });
+      });
+    });
+    return points;
+  }
+
+  function hexagonLayer(points, metric) {
+    const { HexagonLayer } = window.deck;
+    const isAudience = metric === 'audience';
+    const maxValue = Math.max.apply(null, DATA.geo.cities.map((city) =>
+      isAudience ? city.audience : city.channels)) || 1;
+    return new HexagonLayer({
+      id: 'channel-hexagons',
+      data: points,
+      getPosition: (d) => d.position,
+      getColorWeight: (d) => (isAudience ? d.audience : 1),
+      colorAggregation: 'SUM',
+      colorDomain: [0, maxValue],
+      colorRange: [
+        [59, 130, 246], [45, 170, 193], [16, 185, 129], [20, 184, 166], [94, 234, 212],
+      ],
+      getElevationWeight: (d) => (isAudience ? d.audience : 1),
+      elevationAggregation: 'SUM',
+      elevationDomain: [0, maxValue],
+      elevationScale: isAudience ? 1.1 : 9000,
+      radius: 260000,
+      coverage: 0.92,
+      opacity: 0.95,
+      extruded: true,
+      pickable: true,
+      material: { ambient: 0.4, diffuse: 0.6, shininess: 32, specularColor: [30, 30, 30] },
+    });
+  }
+
+  function mapTooltip(info) {
+    const object = info.object;
+    if (!object || !object.points) return null;
+    const sources = object.points.map((point) => point.source);
+    const cities = Array.from(new Set(sources.map((source) => source.city)));
+    const audience = sources.reduce((sum, source) => sum + source.audience, 0);
+    return {
+      html: `<div style="font-family:Inter,sans-serif;font-size:12px;line-height:1.6">
+        <b style="font-size:13px">${esc(cities.join(', '))}</b><br>
+        Каналов: <b>${sources.length}</b><br>
+        Аудитория: <b>${formatNumber(audience)}</b>
+      </div>`,
+      style: {
+        background: '#101318', color: '#fff', border: '1px solid rgba(255,255,255,.16)',
+        borderRadius: '12px', padding: '10px 12px', boxShadow: '0 12px 32px rgba(0,0,0,.4)',
+      },
+    };
+  }
+
+  function renderCityGrid() {
+    const cities = DATA.geo.cities.slice().sort((a, b) => b.audience - a.audience);
+    const max = cities[0] ? cities[0].audience : 1;
+    $('#cityGrid').innerHTML = cities.map((city) => `
+      <article class="city-card" data-reveal>
+        <div class="city-card__name">${esc(city.name)}</div>
+        <div class="city-card__meta"><span>каналов <b>${city.channels}</b></span><span>аудитория <b>${formatNumber(city.audience)}</b></span></div>
+        <div class="city-card__bar"><i style="--w:${Math.max(4, (city.audience / max) * 100).toFixed(1)}%"></i></div>
+      </article>`).join('');
+  }
+
+  function initMap() {
+    const geo = DATA.geo;
+    $('#mapDescription').textContent = `${geo.matched} каналов привязаны к городам, упомянутым в названиях; ${geo.unmatched} — без явного указания города. Ссылки и исходные ячейки остались без изменений.`;
+    $('#mapHint').textContent = 'Наведите на гексагональную ячейку, чтобы увидеть города и аудиторию';
+    renderCityGrid();
+
+    const points = mapPoints();
+    const canvas = $('#deckMap');
+    const fallback = $('#mapFallback');
+
+    if (!window.maplibregl || !window.deck || !window.WebGLRenderingContext) {
+      fallback.hidden = false;
+      fallback.textContent = 'Интерактивная карта недоступна в этом браузере (нет WebGL или не загрузились библиотеки). Все данные по городам — в карточках ниже.';
+      return;
+    }
+
+    try {
+      const map = new window.maplibregl.Map({
+        container: canvas,
+        style: 'https://basemaps.cartocdn.com/gl/dark-matter-gl-style/style.json',
+        center: [92, 56],
+        zoom: 2.35,
+        pitch: 45,
+        bearing: 0,
+        minZoom: 1.6,
+        maxZoom: 8,
+        maxBounds: [[19, 41], [180, 78]],
+        renderWorldCopies: false,
+        attributionControl: true,
+      });
+      mapInstance = map;
+      map.once('load', () => canvas.classList.add('is-ready'));
+
+      mapOverlay = new window.deck.MapboxOverlay({
+        interleaved: false,
+        layers: [hexagonLayer(points, mapMetric)],
+        getTooltip: mapTooltip,
+      });
+      map.addControl(mapOverlay);
+
+      $$('#mapMetric button').forEach((button) => {
+        button.addEventListener('click', () => {
+          mapMetric = button.dataset.metric;
+          $$('#mapMetric button').forEach((b) => b.classList.toggle('is-active', b === button));
+          mapOverlay.setProps({ layers: [hexagonLayer(points, mapMetric)] });
+        });
+      });
+      $('#mapZoomIn').addEventListener('click', () => map.zoomIn({ duration: 350 }));
+      $('#mapZoomOut').addEventListener('click', () => map.zoomOut({ duration: 350 }));
+      $('#mapReset').addEventListener('click', () => map.jumpTo({ center: [92, 56], zoom: 2.35, pitch: 45, bearing: 0 }));
+    } catch (error) {
+      fallback.hidden = false;
+      fallback.textContent = `Не удалось отрисовать карту: ${error && error.message ? error.message : error}. Данные по городам — в карточках ниже.`;
+    }
   }
 
   /* ── Sources / top professions ───────────────── */
@@ -519,6 +664,7 @@
   renderStats();
   renderGoals();
   renderChannels();
+  initMap();
   renderSources();
   renderTop15();
   renderProfessionChart();

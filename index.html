@@ -9,6 +9,7 @@
   <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
   <link rel="stylesheet" href="./fonts/fonts.css" />
   <link rel="stylesheet" href="./styles.css" />
+  <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" />
 </head>
 <body>
   <div class="scroll-progress" id="scrollProgress" aria-hidden="true"></div>
@@ -23,6 +24,7 @@
         <a href="#overview">Обзор</a>
         <a href="#goals">Цели</a>
         <a href="#channels">Каналы</a>
+        <a href="#map">Карта РФ</a>
         <a href="#professions">Профессии</a>
         <a href="#markets">Рынки</a>
         <a href="#raw">Все данные</a>
@@ -165,12 +167,53 @@
       </div>
     </section>
 
+    <!-- MAP -->
+    <section class="section section--tint section--map" id="map">
+      <div class="container">
+        <div class="section-head" data-reveal>
+          <div>
+            <span class="kicker">04 / География</span>
+            <h2>Гексагональная карта каналов</h2>
+            <p class="section-head__sub" id="mapDescription"></p>
+          </div>
+          <p class="section-head__note">Территория РФ · deck.gl HexagonLayer · градиент WorkDo. Ячейки агрегируют каналы по городам из их названий.</p>
+        </div>
+
+        <div class="map-card" data-reveal>
+          <div class="map-card__bar">
+            <div class="map-card__title"><span class="pulse-dot"></span> Плотность каналов по городам</div>
+            <div class="map-card__controls">
+              <div class="segmented" id="mapMetric" role="group" aria-label="Метрика карты">
+                <button type="button" data-metric="channels" class="is-active">Каналы</button>
+                <button type="button" data-metric="audience">Аудитория</button>
+              </div>
+              <button class="map-icon-btn" id="mapZoomIn" type="button" aria-label="Приблизить">+</button>
+              <button class="map-icon-btn" id="mapZoomOut" type="button" aria-label="Отдалить">−</button>
+              <button class="map-icon-btn" id="mapReset" type="button" aria-label="Сбросить вид">⟲</button>
+            </div>
+          </div>
+          <div class="map-canvas" id="deckMap">
+            <div class="map-loading">Загружаем карту…</div>
+          </div>
+          <div class="map-fallback" id="mapFallback" hidden></div>
+          <div class="map-card__foot">
+            <div class="gradient-legend">
+              <span>меньше</span><i></i><span>больше</span>
+            </div>
+            <span class="map-card__hint" id="mapHint"></span>
+          </div>
+        </div>
+
+        <div class="city-grid" id="cityGrid"></div>
+      </div>
+    </section>
+
     <!-- PROFESSIONS -->
     <section class="section section--tint" id="professions">
       <div class="container">
         <div class="section-head" data-reveal>
           <div>
-            <span class="kicker">04 / Профессии</span>
+            <span class="kicker">05 / Профессии</span>
             <h2>336 профессий в цифрах</h2>
             <p class="section-head__sub" id="professionsDate"></p>
           </div>
@@ -238,7 +281,7 @@
       <div class="container">
         <div class="section-head" data-reveal>
           <div>
-            <span class="kicker">05 / Рынки</span>
+            <span class="kicker">06 / Рынки</span>
             <h2>21 рынок работы</h2>
             <p class="section-head__sub" id="marketsDescription"></p>
           </div>
@@ -283,7 +326,7 @@
       <div class="container">
         <div class="section-head section-head--dark" data-reveal>
           <div>
-            <span class="kicker">06 / Первоисточник</span>
+            <span class="kicker">07 / Первоисточник</span>
             <h2>Вся работа тезисно</h2>
           </div>
           <p class="section-head__note">Текст листа «Вся работа тезисно» — без правок и сокращений.</p>
@@ -309,6 +352,8 @@
     </div>
   </footer>
 
+  <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+  <script src="https://unpkg.com/deck.gl@9.1.14/dist.min.js"></script>
   <script src="./data.js"></script>
   <script src="./app.js"></script>
 </body>

@@ -106,14 +106,14 @@ def build_channels():
     for title, start, end, with_messages in groups:
         data = []
         for i in range(start, end):
-            cells = row_cells(rows[i])[:5]
-            if not cells[1]:
+            cells = row_cells(rows[i])[1:5]
+            if not cells[0]:
                 continue
-            data.append(cells if with_messages else cells[:4])
+            data.append(cells)
         result.append({
             "title": title,
             "headers": ["Название", "Ссылка", "Аудитория", "Сообщений"] if with_messages
-                       else ["Название", "Ссылка", "Аудитория"],
+                       else ["Название", "Ссылка", "Аудитория", "Примечание"],
             "rows": data,
         })
     return {
@@ -154,6 +154,57 @@ def build_top15():
     }
 
 
+CITIES = [
+    ("Москва", 55.7558, 37.6173, [r"москв", r"moscow"]),
+    ("Санкт-Петербург", 59.9343, 30.3351, [r"санкт-петербург", r"петербург", r"питер", r"spb", r"peterburg"]),
+    ("Владивосток", 43.1155, 131.8855, [r"владивосток", r"podrabotka_vl", r"vladivostok"]),
+    ("Уфа", 54.7388, 55.9721, [r"уф[аи]", r"ufa", r"bashkiri"]),
+    ("Новосибирск", 55.0084, 82.9357, [r"новосибирск", r"novosibirsk", r"nsk"]),
+    ("Омск", 54.9885, 73.3242, [r"омск", r"omsk"]),
+    ("Саратов", 51.5336, 46.0343, [r"саратов", r"saratov"]),
+    ("Казань", 55.7963, 49.1064, [r"казан", r"kazan", r"kzn"]),
+    ("Нижний Новгород", 56.3269, 44.0059, [r"нижний новгород", r"novgorod_nizhniy"]),
+    ("Нефтекамск", 56.0956, 54.2775, [r"нефтекамск", r"neftekamsk"]),
+    ("Красноярск", 56.0153, 92.8932, [r"красноярск", r"haltura26"]),
+    ("Самара", 53.1959, 50.1002, [r"самар", r"samar"]),
+    ("Оренбург", 51.7727, 55.0988, [r"оренбург", r"orenbyrg"]),
+    ("Якутск", 62.0355, 129.6755, [r"якутск", r"yakutsk"]),
+]
+
+
+def parse_int(value):
+    digits = re.sub(r"[\s\u00a0.\-]", "", str(value or ""))
+    return int(digits) if digits.isdigit() else 0
+
+
+def build_geo(channels):
+    """Derivative view: cities explicitly named in channel titles / links."""
+    counts = {name: {"name": name, "lat": lat, "lon": lon, "channels": 0, "audience": 0,
+                     "titles": [], "items": []}
+              for name, lat, lon, _ in CITIES}
+    unmatched = 0
+    for group in channels["groups"]:
+        for row in group["rows"]:
+            title = str(row[0] or "")
+            link = str(row[1] or "")
+            haystack = (title + " " + link).lower()
+            match = None
+            for name, _lat, _lon, patterns in CITIES:
+                if any(re.search(pattern, haystack) for pattern in patterns):
+                    match = name
+                    break
+            if not match:
+                unmatched += 1
+                continue
+            audience = parse_int(row[2])
+            counts[match]["channels"] += 1
+            counts[match]["audience"] += audience
+            counts[match]["titles"].append(title.strip())
+            counts[match]["items"].append({"title": title.strip(), "audience": audience, "group": group["title"]})
+    cities = [counts[name] for name, *_ in CITIES if counts[name]["channels"]]
+    return {"cities": cities, "unmatched": unmatched, "matched": sum(c["channels"] for c in cities)}
+
+
 def build_markets():
     t = table(SHEETS["markets"])
     head = labels(SHEETS["markets"])
@@ -182,6 +233,7 @@ def main():
         "top15": build_top15(),
         "markets": build_markets(),
     }
+    data["geo"] = build_geo(data["channels"])
     OUT.write_text(
         "/* Generated from Google Sheets by scripts/generate_data.py — do not edit by hand. */\n"
         "window.SHEET_DATA = " + json.dumps(data, ensure_ascii=False, indent=2) + ";\n",
