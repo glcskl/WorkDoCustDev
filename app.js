@@ -395,13 +395,14 @@
       ]);
     });
 
+    // Channel cities outside the million list keep a small local cluster.
+    const millionNames = new Set(MILLION_CITIES.map(([name]) => name));
     const { regular, major } = cityData();
     regular.concat(major).forEach((city, ci) => {
-      const count = city.major ? 150 : 55;
-      const spread = city.major ? 0.16 : 0.1;
-      for (let i = 0; i < count; i++) {
+      if (millionNames.has(city.name)) return; // the copied pattern covers it
+      for (let i = 0; i < 55; i++) {
         const angle = hashNoise(i + ci * 17, 3.3) * Math.PI * 2;
-        const distance = Math.pow(hashNoise(i * 3, ci + 7), 1.4) * spread;
+        const distance = Math.pow(hashNoise(i * 3, ci + 7), 1.4) * 0.1;
         points.push([
           city.lon + Math.cos(angle) * distance,
           city.lat + Math.sin(angle) * distance * 0.7,
@@ -410,49 +411,11 @@
       }
     });
 
-    MILLION_CITIES.forEach(([, lon, lat], ci) => {
-      // Lively region: six compact patches around the city, not a flat blanket.
-      for (let s = 0; s < 6; s++) {
-        const angle = hashNoise(ci * 7 + s, 53) * Math.PI * 2;
-        const offset = 0.35 + hashNoise(ci + s, 67) * 0.7;
-        const cx = lon + Math.cos(angle) * offset;
-        const cy = lat + Math.sin(angle) * offset * 0.6;
-        for (let i = 0; i < 50; i++) {
-          const localAngle = hashNoise(i + s * 30, ci + 3) * Math.PI * 2;
-          const localDist = hashNoise(i * 3, s + ci) * 0.12;
-          points.push([
-            cx + Math.cos(localAngle) * localDist,
-            cy + Math.sin(localAngle) * localDist * 0.7,
-            1,
-          ]);
-        }
-      }
-      // Dense compact core — the bright peak.
-      for (let i = 0; i < 700; i++) {
-        const angle = hashNoise(i * 5 + ci, 19) * Math.PI * 2;
-        const distance = Math.pow(hashNoise(i + ci * 23, 41), 0.8) * 0.16;
-        points.push([
-          lon + Math.cos(angle) * distance,
-          lat + Math.sin(angle) * distance * 0.6,
-          1,
-        ]);
-      }
-      // Two smaller satellites.
-      for (let s = 0; s < 2; s++) {
-        const angle = hashNoise(ci * 3 + s, 77) * Math.PI * 2;
-        const offset = 0.36 + hashNoise(ci + s, 31) * 0.24;
-        const slon = lon + Math.cos(angle) * offset;
-        const slat = lat + Math.sin(angle) * offset * 0.6;
-        for (let i = 0; i < 150; i++) {
-          const localAngle = hashNoise(i + s * 40, ci + 5) * Math.PI * 2;
-          const localDist = hashNoise(i * 7, s + ci) * 0.1;
-          points.push([
-            slon + Math.cos(localAngle) * localDist,
-            slat + Math.sin(localAngle) * localDist * 0.7,
-            1,
-          ]);
-        }
-      }
+    // The actual London cluster from the deck.gl example, scaled to our hexagon size.
+    const pattern = window.CITY_PATTERN || { core: [], region: [] };
+    MILLION_CITIES.forEach(([, lon, lat]) => {
+      pattern.region.forEach(([u, v]) => points.push([lon + u * 0.5, lat + v * 0.29, 1]));
+      pattern.core.forEach(([u, v]) => points.push([lon + u * 0.1, lat + v * 0.058, 1]));
     });
     return points;
   }
