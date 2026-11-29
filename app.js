@@ -125,21 +125,21 @@
   function renderHero() {
     const summary = DATA.summary;
     $('#heroDate').textContent = summary[0];
-    $('#heroLab').textContent = summary[1];
-    $('#heroTitle').textContent = DATA.meta.title;
+    $('#heroLab').textContent = 'Customer Development · WorkDo';
+    $('#heroTitle').textContent = 'CD-исследования WorkDo: каналы, сегменты и рынки';
     document.title = 'Исследование рынка · WorkDo CustDev';
     $('#sourceLink').href = DATA.meta.source;
   }
 
   const STATS = [
-    { icon: '#', value: '40', label: 'каналов в выборке', accent: '#3b82f6' },
-    { icon: '−', value: '15', label: 'каналов отсеялись при проверке', accent: '#64748b' },
-    { icon: '✉', value: '27-343', label: 'сообщений собрано', accent: '#2563eb' },
-    { icon: '⌫', value: '12-774', label: 'отсеяно как спам и дубликаты', accent: '#0891b2' },
-    { icon: '✓', value: '14-569', label: 'сообщений осталось в базе', accent: '#059669' },
-    { icon: '★', value: '6332', label: 'вакансий найдено', accent: '#10b981' },
-    { icon: '⌘', value: '336', label: 'профессий выявлено', accent: '#0f766e' },
-    { icon: '◎', value: '21', label: 'рынок работы', accent: '#14b8a6' },
+    { icon: '#', value: '40', label: 'каналов CD в выборке', accent: '#3b82f6' },
+    { icon: '−', value: '15', label: 'каналов отсеяны при верификации', accent: '#64748b' },
+    { icon: '✉', value: '27,343', label: 'сообщений собрано', accent: '#2563eb' },
+    { icon: '⌫', value: '12,774', label: 'отсеяно как спам и дубликаты', accent: '#0891b2' },
+    { icon: '✓', value: '14,569', label: 'сообщений осталось в базе CD', accent: '#059669' },
+    { icon: '★', value: '6332', label: 'вакансий-сигналов найдено', accent: '#10b981' },
+    { icon: '⌘', value: '336', label: 'профессиональных сегментов выявлено', accent: '#0f766e' },
+    { icon: '◎', value: '21', label: 'рынок CD', accent: '#14b8a6' },
   ];
 
   function renderStats() {
@@ -151,11 +151,11 @@
       </article>`).join('');
 
     const steps = [
-      { value: '27-343', label: 'сообщений собрано', color: '#3b82f6' },
-      { value: '14-569', label: 'после отсева спама', color: '#0891b2' },
-      { value: '6332', label: 'вакансий найдено', color: '#14b8a6' },
-      { value: '336', label: 'профессий', color: '#10b981' },
-      { value: '21', label: 'рынок работы', color: '#059669' },
+      { value: '27,343', label: 'сообщений собрано', color: '#3b82f6' },
+      { value: '14,569', label: 'после верификации', color: '#0891b2' },
+      { value: '6332', label: 'вакансий-сигналов', color: '#14b8a6' },
+      { value: '336', label: 'сегментов', color: '#10b981' },
+      { value: '21', label: 'рынок CD', color: '#059669' },
     ];
     const max = looseNumber(steps[0].value);
     $('#funnel').innerHTML = steps.map((step) => `
@@ -171,7 +171,7 @@
 
   function renderGoals() {
     const summary = DATA.summary;
-    $('#goalsTitle').textContent = summary[2];
+    $('#goalsTitle').textContent = 'ЦЕЛИ КАСТДЕВА';
     const gradients = [
       'linear-gradient(135deg,#3b82f6,#60a5fa)',
       'linear-gradient(135deg,#0891b2,#22d3ee)',
@@ -190,7 +190,7 @@
       </article>`;
     }).join('');
 
-    $('#resultsTitle').textContent = summary[8];
+    $('#resultsTitle').textContent = 'ИТОГИ CD-ЦЕЛИ 1';
     const items = summary.slice(9, 14).map((line, i) => {
       const match = line.match(/^(\d+)\)\s*(.*)$/);
       return `<div class="result-item${i === 4 ? ' result-item--highlight' : ''}">
@@ -240,8 +240,8 @@
 
   function renderChannelTable() {
     const group = DATA.channels.groups[channelsState.group];
-    $('#channelTableTitle').textContent = `Группа «${group.title}»`;
-    $('#channelCount').textContent = `${group.rows.length} каналов`;
+    $('#channelTableTitle').textContent = `Группа CD «${group.title}»`;
+    $('#channelCount').textContent = `${group.rows.length} каналов CD`;
     $('#channelTable').innerHTML = dataTable(group.headers, group.rows, {
       linkColumn: 1,
       numeric: group.headers[3] === 'Сообщений' ? [2, 3] : [2],
@@ -562,8 +562,8 @@
       const [lon, lat] = object.position;
       return {
         html: `<div style="font-family:Inter,sans-serif;font-size:12px;line-height:1.5">
-          <b style="font-size:13px">Ячейка рельефа</b><br>
-          Точек: <b>${formatNumber(object.count)}</b><br>
+          <b style="font-size:13px">CD-сигнал</b><br>
+          Сигналов: <b>${formatNumber(object.count)}</b><br>
           <span style="opacity:.6">${lat.toFixed(2)}° с.ш. · ${lon.toFixed(2)}° в.д.</span>
         </div>`,
         style,
@@ -572,8 +572,8 @@
 
     if (object.kind !== 'city') return null;
     const stats = object.channels
-      ? `Каналов: <b>${object.channels}</b><br>Аудитория: <b>${formatNumber(object.audience)}</b>`
-      : object.reference ? 'Город-миллионник · опорная точка рельефа' : 'Опорный город карты';
+      ? `Каналов CD: <b>${object.channels}</b><br>Аудитория: <b>${formatNumber(object.audience)}</b>`
+      : object.reference ? 'Город-миллионник · опорная точка CD-рельефа' : 'Опорный город карты CD';
     const titles = (object.titles || []).slice(0, 3)
       .map((title) => `<div style="margin-top:6px;opacity:.7">${esc(title)}</div>`).join('');
     return {
@@ -590,7 +590,7 @@
     $('#cityGrid').innerHTML = cities.map((city) => `
       <article class="city-card" data-reveal>
         <div class="city-card__name">${esc(city.name)}</div>
-        <div class="city-card__meta"><span>каналов <b>${city.channels}</b></span><span>аудитория <b>${formatNumber(city.audience)}</b></span></div>
+        <div class="city-card__meta"><span>каналов CD <b>${city.channels}</b></span><span>аудитория <b>${formatNumber(city.audience)}</b></span></div>
         <div class="city-card__bar"><i style="--w:${Math.max(4, (city.audience / max) * 100).toFixed(1)}%"></i></div>
       </article>`).join('');
   }
@@ -598,8 +598,8 @@
   function initMap() {
     const geo = DATA.geo;
     const dotCount = DATA.dotmap.fill.length + DATA.dotmap.border.length;
-    $('#mapDescription').textContent = `${formatNumber(dotCount)} точек превращаются в 3D-рельеф: вытянутые гексагоны с подсветкой поверх контуров России и Беларуси. ${geo.matched} каналов привязаны к городам из названий, ${geo.unmatched} — без явного города.`;
-    $('#mapHint').textContent = 'Кликните по городу или «Как в примере», чтобы увидеть рельеф в масштабе deck.gl. Зажмите Shift и потяните, чтобы повернуть карту.';
+    $('#mapDescription').textContent = `${formatNumber(dotCount)} CD-сигналов превращаются в 3D-рельеф: вытянутые гексагоны с подсветкой поверх контуров России и Беларуси. ${geo.matched} каналов CD привязаны к городам из названий, ${geo.unmatched} — без явного города.`;
+    $('#mapHint').textContent = 'Кликните по городу или «Как в примере», чтобы увидеть CD-рельеф в масштабе deck.gl. Зажмите Shift и потяните, чтобы повернуть карту.';
     renderCityGrid();
 
     const canvas = $('#deckMap');

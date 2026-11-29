@@ -102,11 +102,7 @@ ul, ol { margin: 0; padding: 0; list-style: none; }
   box-shadow: 0 8px 40px rgba(0,0,0,.05);
 }
 .brand { display: inline-flex; align-items: center; gap: 10px; font-weight: 650; letter-spacing: -.03em; font-size: 16px; }
-.brand__mark { position: relative; width: 26px; height: 26px; display: block; flex: none; }
-.brand__mark i { position: absolute; border-radius: 7px; transform: rotate(-12deg); }
-.brand__mark i:nth-child(1) { inset: 1px 12px 1px 1px; background: var(--blue); }
-.brand__mark i:nth-child(2) { inset: 7px 7px 7px 7px; background: var(--green); transform: rotate(12deg); }
-.brand__mark i:nth-child(3) { inset: 12px 1px 1px 12px; background: var(--teal); }
+.brand__logo { width: 30px; height: 30px; display: block; flex: none; object-fit: contain; }
 .brand__slash { color: var(--muted-2); margin: 0 2px; }
 .nav { display: flex; align-items: center; gap: 4px; }
 .nav a { padding: 9px 13px; border-radius: 999px; font-size: 13.5px; color: #404040; transition: background .25s, color .25s; }
