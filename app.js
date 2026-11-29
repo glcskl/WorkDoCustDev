@@ -251,15 +251,22 @@
     });
   }
 
-  /* ── deck.gl dotted map of Russia and Belarus ── */
+  /* ── deck.gl 3D dotted relief map of Russia and Belarus ── */
 
-  const DOT_COLORS = [
-    [59, 130, 246], [45, 170, 193], [16, 185, 129], [20, 184, 166], [94, 234, 212],
+  // Exact values from https://deck.gl/examples/hexagon-layer (3d-heatmap/app.tsx).
+  const RELIEF_COLORS = [
+    [1, 152, 189], [73, 227, 206], [216, 254, 181],
+    [254, 237, 177], [254, 173, 84], [209, 55, 78],
   ];
-  const MAP_HOME = { center: [94, 57], zoom: 2.25 };
+  const DOT_COLORS = RELIEF_COLORS;
+  const MAP_STYLE = 'https://tiles.openfreemap.org/styles/dark';
+  const MAP_HOME = { center: [93, 56], zoom: 2.15, pitch: 40.5, bearing: -27 };
 
   let mapOverlay = null;
-  let mapMode = 'all';
+  let mapMode = 'relief';
+  let hexRadius = 175000;
+  let hexCoverage = 0.7;
+  let hexPercentile = 100;
 
   function formatNumber(value) {
     return String(value).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
@@ -281,9 +288,41 @@
     return { regular, major };
   }
 
-  function dotLayers(mode) {
-    const { ScatterplotLayer, TextLayer } = window.deck;
+  function heatData() {
+    // Every map dot feeds the aggregation; cities get extra weight to become peaks.
+    const points = [];
+    DATA.dotmap.fill.forEach((d) => points.push([d[0], d[1], 1]));
+    DATA.dotmap.border.forEach((d) => points.push([d[0], d[1], 1]));
     const { regular, major } = cityData();
+    regular.concat(major).forEach((city) => {
+      const boost = city.major ? 65 : 28;
+      for (let i = 0; i < 18; i++) {
+        const angle = i * 2.399963;
+        const spread = city.major ? 0.05 : 0.035;
+        points.push([
+          city.lon + Math.cos(angle) * spread,
+          city.lat + Math.sin(angle) * spread,
+          boost,
+        ]);
+      }
+    });
+    return points;
+  }
+
+  function buildLighting() {
+    const { AmbientLight, PointLight, LightingEffect } = window.deck;
+    return new LightingEffect({
+      ambientLight: new AmbientLight({ color: [255, 255, 255], intensity: 1 }),
+      // Two highlights, exactly like the deck.gl heatmap example: one over Moscow, one over the East.
+      pointLight1: new PointLight({ color: [255, 255, 255], intensity: 0.8, position: [37.6173, 55.7558, 80000] }),
+      pointLight2: new PointLight({ color: [255, 255, 255], intensity: 0.8, position: [135.0838, 48.4827, 8000] }),
+    });
+  }
+
+  function dotLayers(mode) {
+    const { ScatterplotLayer, TextLayer, HexagonLayer } = window.deck;
+    const { regular, major } = cityData();
+    const relief = mode === 'relief';
     const layers = [];
 
     if (mode !== 'cities') {
@@ -295,7 +334,7 @@
           getFillColor: (d) => DOT_COLORS[d[2]],
           getRadius: 1.15,
           radiusUnits: 'pixels',
-          opacity: 0.82,
+          opacity: relief ? 0.45 : 0.82,
           pickable: false,
         }),
         new ScatterplotLayer({
@@ -305,10 +344,35 @@
           getFillColor: (d) => DOT_COLORS[d[2]],
           getRadius: 1.5,
           radiusUnits: 'pixels',
-          opacity: 1,
+          opacity: relief ? 0.65 : 1,
           pickable: false,
         })
       );
+    }
+
+    if (relief) {
+      layers.push(new HexagonLayer({
+        id: 'dotmap-relief',
+        data: heatData(),
+        getPosition: (d) => [d[0], d[1]],
+        getColorWeight: (d) => d[2],
+        colorAggregation: 'SUM',
+        getElevationWeight: (d) => d[2],
+        elevationAggregation: 'SUM',
+        elevationRange: [0, 3000],
+        elevationScale: 12000,
+        radius: hexRadius,
+        coverage: hexCoverage,
+        upperPercentile: hexPercentile,
+        colorRange: RELIEF_COLORS,
+        extruded: true,
+        pickable: true,
+        gpuAggregation: true,
+        material: {
+          ambient: 0.64, diffuse: 0.6, shininess: 32, specularColor: [51, 51, 51],
+        },
+        transitions: { elevationScale: 2000 },
+      }));
     }
 
     layers.push(
@@ -365,7 +429,26 @@
 
   function mapTooltip(info) {
     const object = info.object;
-    if (!object || object.kind !== 'city') return null;
+    if (!object) return null;
+    const style = {
+      background: '#101318', color: '#fff', border: '1px solid rgba(255,255,255,.16)',
+      borderRadius: '12px', padding: '10px 12px', boxShadow: '0 12px 32px rgba(0,0,0,.4)',
+      maxWidth: '260px',
+    };
+
+    if (object.count !== undefined && object.position) {
+      const [lon, lat] = object.position;
+      return {
+        html: `<div style="font-family:Inter,sans-serif;font-size:12px;line-height:1.5">
+          <b style="font-size:13px">Ячейка рельефа</b><br>
+          Точек: <b>${formatNumber(object.count)}</b><br>
+          <span style="opacity:.6">${lat.toFixed(2)}° с.ш. · ${lon.toFixed(2)}° в.д.</span>
+        </div>`,
+        style,
+      };
+    }
+
+    if (object.kind !== 'city') return null;
     const stats = object.channels
       ? `Каналов: <b>${object.channels}</b><br>Аудитория: <b>${formatNumber(object.audience)}</b>`
       : 'Опорный город карты';
@@ -375,11 +458,7 @@
       html: `<div style="font-family:Inter,sans-serif;font-size:12px;line-height:1.5">
         <b style="font-size:13px">${esc(object.name)}</b><br>${stats}${titles}
       </div>`,
-      style: {
-        background: '#101318', color: '#fff', border: '1px solid rgba(255,255,255,.16)',
-        borderRadius: '12px', padding: '10px 12px', boxShadow: '0 12px 32px rgba(0,0,0,.4)',
-        maxWidth: '260px',
-      },
+      style,
     };
   }
 
@@ -397,13 +476,15 @@
   function initMap() {
     const geo = DATA.geo;
     const dotCount = DATA.dotmap.fill.length + DATA.dotmap.border.length;
-    $('#mapDescription').textContent = `${formatNumber(dotCount)} мелких точек рисуют территорию и границы России и Беларуси. ${geo.matched} каналов привязаны к городам из названий, ${geo.unmatched} — без явного города.`;
-    $('#mapHint').textContent = 'Крупные точки — Минск, Питер, Москва, Саратов, Хабаровск и города из каналов. Наведите на точку для деталей.';
+    $('#mapDescription').textContent = `${formatNumber(dotCount)} точек превращаются в 3D-рельеф: вытянутые гексагоны с подсветкой поверх контуров России и Беларуси. ${geo.matched} каналов привязаны к городам из названий, ${geo.unmatched} — без явного города.`;
+    $('#mapHint').textContent = 'Зажмите Shift и потяните, чтобы повернуть карту. Наведите на ячейку или город для деталей.';
     renderCityGrid();
 
     const canvas = $('#deckMap');
     const fallback = $('#mapFallback');
-    const hasDeck = window.deck && window.deck.ScatterplotLayer && window.deck.TextLayer && window.deck.MapboxOverlay;
+    const hasDeck = window.deck && window.deck.ScatterplotLayer && window.deck.TextLayer &&
+      window.deck.HexagonLayer && window.deck.LightingEffect && window.deck.AmbientLight &&
+      window.deck.PointLight && window.deck.MapboxOverlay;
 
     if (!window.maplibregl || !hasDeck || !window.WebGLRenderingContext) {
       fallback.hidden = false;
@@ -414,15 +495,12 @@
     try {
       const map = new window.maplibregl.Map({
         container: canvas,
-        style: {
-          version: 8,
-          sources: {},
-          layers: [{ id: 'map-background', type: 'background', paint: { 'background-color': '#0d1117' } }],
-        },
+        style: MAP_STYLE,
         center: MAP_HOME.center,
         zoom: MAP_HOME.zoom,
-        pitch: 0,
-        bearing: 0,
+        pitch: MAP_HOME.pitch,
+        bearing: MAP_HOME.bearing,
+        maxPitch: 65,
         minZoom: 1.5,
         maxZoom: 8,
         maxBounds: [[19, 41], [180, 78]],
@@ -435,20 +513,44 @@
         interleaved: false,
         layers: dotLayers(mapMode),
         getTooltip: mapTooltip,
+        effects: [buildLighting()],
       });
       map.addControl(mapOverlay);
 
+      const refresh = () => mapOverlay.setProps({ layers: dotLayers(mapMode) });
+
       $$('#mapMetric button').forEach((button) => {
         button.addEventListener('click', () => {
-          mapMode = button.dataset.metric || 'all';
+          mapMode = button.dataset.metric || 'relief';
           $$('#mapMetric button').forEach((b) => b.classList.toggle('is-active', b === button));
-          mapOverlay.setProps({ layers: dotLayers(mapMode) });
+          refresh();
         });
       });
+
+      // The same three controls as the deck.gl HexagonLayer example.
+      const bindSlider = (id, outputId, format, apply) => {
+        const input = $(`#${id}`);
+        const output = $(`#${outputId}`);
+        const update = (initial) => {
+          const value = Number(input.value);
+          output.textContent = format(value);
+          apply(value);
+          if (!initial) refresh();
+        };
+        input.addEventListener('input', () => update(false));
+        update(true);
+      };
+      bindSlider('mapRadius', 'mapRadiusValue',
+        (v) => `${Math.round(v / 1000)} км`, (v) => { hexRadius = v; });
+      bindSlider('mapCoverage', 'mapCoverageValue',
+        (v) => v.toFixed(2), (v) => { hexCoverage = v; });
+      bindSlider('mapPercentile', 'mapPercentileValue',
+        (v) => String(v), (v) => { hexPercentile = v; });
+
       $('#mapZoomIn').addEventListener('click', () => map.zoomIn({ duration: 350 }));
       $('#mapZoomOut').addEventListener('click', () => map.zoomOut({ duration: 350 }));
       $('#mapReset').addEventListener('click', () => map.jumpTo({
-        center: MAP_HOME.center, zoom: MAP_HOME.zoom, pitch: 0, bearing: 0,
+        center: MAP_HOME.center, zoom: MAP_HOME.zoom, pitch: MAP_HOME.pitch, bearing: MAP_HOME.bearing,
       }));
     } catch (error) {
       fallback.hidden = false;
