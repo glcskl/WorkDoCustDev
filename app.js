@@ -372,56 +372,84 @@
   }
 
   function heatData() {
-    // Deterministic noise keeps the terrain chaotic but stable between renders.
+    // Exactly like the deck.gl example: each dot weighs 1, a hexagon value is its dot count.
     const points = [];
     DATA.dotmap.fill.forEach((d) => {
       const scatter = hashNoise(d[0] + 4.7, d[1] + 9.1);
-      if (scatter > 0.03) return; // bald map: only rare single specks
-      points.push([d[0], d[1], 1 + Math.floor(scatter * 30)]);
+      if (scatter > 0.08) return; // sparse base, mostly black space
+      points.push([d[0], d[1], 1]);
+      // A close twin keeps each rare speck alive without filling the whole country.
+      points.push([
+        d[0] + (hashNoise(d[1], d[0]) - 0.5) * 0.05,
+        d[1] + (hashNoise(d[0], d[1]) - 0.5) * 0.03,
+        1,
+      ]);
     });
     DATA.dotmap.border.forEach((d) => {
-      if (hashNoise(d[1] + 2.2, d[0] + 5.5) > 0.02) return;
-      points.push([d[0], d[1], 1 + Math.floor(hashNoise(d[1], d[0]) * 5)]);
+      if (hashNoise(d[1] + 2.2, d[0] + 5.5) > 0.06) return;
+      points.push([d[0], d[1], 1]);
+      points.push([
+        d[0] + (hashNoise(d[0], d[1]) - 0.5) * 0.04,
+        d[1] + (hashNoise(d[1], d[0]) - 0.5) * 0.025,
+        1,
+      ]);
     });
 
     const { regular, major } = cityData();
     regular.concat(major).forEach((city, ci) => {
-      const count = city.major ? 70 : 26;
-      const spread = city.major ? 0.22 : 0.14;
+      const count = city.major ? 150 : 55;
+      const spread = city.major ? 0.16 : 0.1;
       for (let i = 0; i < count; i++) {
         const angle = hashNoise(i + ci * 17, 3.3) * Math.PI * 2;
         const distance = Math.pow(hashNoise(i * 3, ci + 7), 1.4) * spread;
         points.push([
           city.lon + Math.cos(angle) * distance,
           city.lat + Math.sin(angle) * distance * 0.7,
-          1 + Math.floor(hashNoise(i + ci, 11) * (city.major ? 6 : 4)),
+          1,
         ]);
       }
     });
 
-    // Agglomerations: dense compact core plus two smaller satellites per million city.
     MILLION_CITIES.forEach(([, lon, lat], ci) => {
-      for (let i = 0; i < 260; i++) {
+      // Lively region: six compact patches around the city, not a flat blanket.
+      for (let s = 0; s < 6; s++) {
+        const angle = hashNoise(ci * 7 + s, 53) * Math.PI * 2;
+        const offset = 0.35 + hashNoise(ci + s, 67) * 0.7;
+        const cx = lon + Math.cos(angle) * offset;
+        const cy = lat + Math.sin(angle) * offset * 0.6;
+        for (let i = 0; i < 50; i++) {
+          const localAngle = hashNoise(i + s * 30, ci + 3) * Math.PI * 2;
+          const localDist = hashNoise(i * 3, s + ci) * 0.12;
+          points.push([
+            cx + Math.cos(localAngle) * localDist,
+            cy + Math.sin(localAngle) * localDist * 0.7,
+            1,
+          ]);
+        }
+      }
+      // Dense compact core — the bright peak.
+      for (let i = 0; i < 700; i++) {
         const angle = hashNoise(i * 5 + ci, 19) * Math.PI * 2;
-        const distance = Math.pow(hashNoise(i + ci * 23, 41), 0.8) * 0.4;
+        const distance = Math.pow(hashNoise(i + ci * 23, 41), 0.8) * 0.16;
         points.push([
           lon + Math.cos(angle) * distance,
           lat + Math.sin(angle) * distance * 0.6,
-          1 + Math.floor(hashNoise(i, ci + 2) * 5),
+          1,
         ]);
       }
+      // Two smaller satellites.
       for (let s = 0; s < 2; s++) {
         const angle = hashNoise(ci * 3 + s, 77) * Math.PI * 2;
-        const offset = 0.42 + hashNoise(ci + s, 31) * 0.3;
+        const offset = 0.36 + hashNoise(ci + s, 31) * 0.24;
         const slon = lon + Math.cos(angle) * offset;
         const slat = lat + Math.sin(angle) * offset * 0.6;
-        for (let i = 0; i < 70; i++) {
+        for (let i = 0; i < 150; i++) {
           const localAngle = hashNoise(i + s * 40, ci + 5) * Math.PI * 2;
-          const localDist = hashNoise(i * 7, s + ci) * 0.15;
+          const localDist = hashNoise(i * 7, s + ci) * 0.1;
           points.push([
             slon + Math.cos(localAngle) * localDist,
             slat + Math.sin(localAngle) * localDist * 0.7,
-            1 + Math.floor(hashNoise(i + s, ci) * 4),
+            1,
           ]);
         }
       }
@@ -475,11 +503,10 @@
         id: 'dotmap-relief',
         data: heatData(),
         getPosition: (d) => [d[0], d[1]],
-        getColorWeight: (d) => d[2],
+        getColorWeight: 1,
         colorAggregation: 'SUM',
-        getElevationWeight: (d) => d[2],
+        getElevationWeight: 1,
         elevationAggregation: 'SUM',
-        elevationDomain: [0, 100],
         elevationRange: [0, 3000],
         elevationScale: 28,
         radius: 6700,
