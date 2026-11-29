@@ -367,7 +367,7 @@
         colorRange: RELIEF_COLORS,
         extruded: true,
         pickable: true,
-        gpuAggregation: true,
+        gpuAggregation: false,
         material: {
           ambient: 0.64, diffuse: 0.6, shininess: 32, specularColor: [51, 51, 51],
         },
