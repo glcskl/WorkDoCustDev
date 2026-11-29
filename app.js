@@ -261,12 +261,34 @@
   const DOT_COLORS = RELIEF_COLORS;
   const MAP_STYLE = 'https://tiles.openfreemap.org/styles/dark';
   const MAP_HOME = { center: [93, 56], zoom: 2.15, pitch: 40.5, bearing: -27 };
+  // Extra reference points for the chaotic relief around million-plus cities.
+  const MILLION_CITIES = [
+    ['Москва', 37.6173, 55.7558], ['Санкт-Петербург', 30.3351, 59.9343],
+    ['Новосибирск', 82.9357, 55.0084], ['Екатеринбург', 60.5975, 56.8389],
+    ['Казань', 49.1064, 55.7963], ['Нижний Новгород', 44.0059, 56.3269],
+    ['Челябинск', 61.4035, 55.1644], ['Самара', 50.1002, 53.1959],
+    ['Омск', 73.3242, 54.9885], ['Ростов-на-Дону', 39.7231, 47.2357],
+    ['Уфа', 55.9721, 54.7388], ['Красноярск', 92.8932, 56.0153],
+    ['Воронеж', 39.1836, 51.6720], ['Пермь', 56.2265, 58.0105],
+    ['Волгоград', 44.5133, 48.7080], ['Краснодар', 38.9760, 45.0355],
+    ['Саратов', 46.0343, 51.5336], ['Тюмень', 65.5302, 57.1526],
+    ['Тольятти', 49.4187, 53.5078], ['Ижевск', 53.1959, 56.8525],
+    ['Барнаул', 83.7899, 53.3549], ['Ульяновск', 48.3143, 54.3146],
+    ['Иркутск', 104.3050, 52.2864], ['Хабаровск', 135.0838, 48.4827],
+    ['Владивосток', 131.8855, 43.1155], ['Якутск', 129.6755, 62.0355],
+    ['Махачкала', 47.5028, 42.9764], ['Минск', 27.5590, 53.9006],
+  ];
 
   let mapOverlay = null;
   let mapMode = 'relief';
-  let hexRadius = 25000;
-  let hexCoverage = 0.7;
+  let hexRadius = 18000;
+  let hexCoverage = 0.55;
   let hexPercentile = 100;
+
+  function hashNoise(a, b) {
+    const value = Math.sin(a * 12.9898 + b * 78.233) * 43758.5453;
+    return value - Math.floor(value);
+  }
 
   function formatNumber(value) {
     return String(value).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
@@ -285,24 +307,53 @@
       kind: 'city',
       major: true,
     }));
-    return { regular, major };
+    const knownNames = new Set(regular.map((city) => city.name));
+    const million = MILLION_CITIES
+      .filter(([name]) => !majorNames.has(name) && !knownNames.has(name))
+      .map(([name, lon, lat]) => ({
+        name, lat, lon, position: [lon, lat], kind: 'city', major: false,
+        reference: true, channels: 0, audience: 0, titles: [],
+      }));
+    return { regular, major, million };
   }
 
   function heatData() {
-    // Every map dot feeds the aggregation; cities get extra weight to become peaks.
+    // Deterministic noise keeps the terrain chaotic but stable between renders.
     const points = [];
-    DATA.dotmap.fill.forEach((d) => points.push([d[0], d[1], 1]));
-    DATA.dotmap.border.forEach((d) => points.push([d[0], d[1], 1]));
+    DATA.dotmap.fill.forEach((d) => {
+      points.push([d[0], d[1], 1 + Math.floor(hashNoise(d[0], d[1]) * 3)]);
+      for (let j = 0; j < 2; j++) {
+        const lon = d[0] + (hashNoise(d[1] + j, d[0]) - 0.5) * 0.22;
+        const lat = d[1] + (hashNoise(d[0] + j, d[1]) - 0.5) * 0.12;
+        points.push([lon, lat, 1 + Math.floor(hashNoise(lon, lat + j) * 4)]);
+      }
+    });
+    DATA.dotmap.border.forEach((d) => {
+      points.push([d[0], d[1], 1 + Math.floor(hashNoise(d[1], d[0]) * 2)]);
+    });
+
     const { regular, major } = cityData();
-    regular.concat(major).forEach((city) => {
-      const boost = city.major ? 65 : 28;
-      for (let i = 0; i < 18; i++) {
-        const angle = i * 2.399963;
-        const spread = city.major ? 0.05 : 0.035;
+    regular.concat(major).forEach((city, ci) => {
+      for (let i = 0; i < 40; i++) {
+        const angle = hashNoise(i + ci * 17, 3.3) * Math.PI * 2;
+        const distance = Math.pow(hashNoise(i * 3, ci + 7), 1.6) * 0.45;
         points.push([
-          city.lon + Math.cos(angle) * spread,
-          city.lat + Math.sin(angle) * spread,
-          boost,
+          city.lon + Math.cos(angle) * distance,
+          city.lat + Math.sin(angle) * distance * 0.7,
+          3 + Math.floor(hashNoise(i + ci, 11) * 10),
+        ]);
+      }
+    });
+
+    // Wider, rougher terrain around the million-plus cities.
+    MILLION_CITIES.forEach(([, lon, lat], ci) => {
+      for (let i = 0; i < 70; i++) {
+        const angle = hashNoise(i * 5 + ci, 19) * Math.PI * 2;
+        const distance = Math.pow(hashNoise(i + ci * 23, 41), 1.8) * 0.85;
+        points.push([
+          lon + Math.cos(angle) * distance,
+          lat + Math.sin(angle) * distance * 0.68,
+          3 + Math.floor(hashNoise(i, ci + 2) * 12),
         ]);
       }
     });
@@ -321,7 +372,7 @@
 
   function dotLayers(mode) {
     const { ScatterplotLayer, TextLayer, HexagonLayer } = window.deck;
-    const { regular, major } = cityData();
+    const { regular, major, million } = cityData();
     const relief = mode === 'relief';
     const layers = [];
 
@@ -360,7 +411,7 @@
         getElevationWeight: (d) => d[2],
         elevationAggregation: 'SUM',
         elevationRange: [0, 3000],
-        elevationScale: 600,
+        elevationScale: 1100,
         radius: hexRadius,
         coverage: hexCoverage,
         upperPercentile: hexPercentile,
@@ -391,11 +442,11 @@
       }),
       new ScatterplotLayer({
         id: 'dotmap-cities',
-        data: regular.concat(major),
+        data: regular.concat(major, million),
         getPosition: (d) => d.position,
-        getFillColor: (d) => (d.major ? [255, 255, 255] : [94, 234, 212]),
+        getFillColor: (d) => (d.major ? [255, 255, 255] : d.reference ? [216, 254, 181] : [73, 227, 206]),
         getLineColor: [13, 15, 19, 230],
-        getRadius: (d) => (d.major ? 9 : 4.5),
+        getRadius: (d) => (d.major ? 9 : d.reference ? 6 : 4.5),
         radiusUnits: 'pixels',
         stroked: true,
         lineWidthUnits: 'pixels',
@@ -451,7 +502,7 @@
     if (object.kind !== 'city') return null;
     const stats = object.channels
       ? `Каналов: <b>${object.channels}</b><br>Аудитория: <b>${formatNumber(object.audience)}</b>`
-      : 'Опорный город карты';
+      : object.reference ? 'Город-миллионник · опорная точка рельефа' : 'Опорный город карты';
     const titles = (object.titles || []).slice(0, 3)
       .map((title) => `<div style="margin-top:6px;opacity:.7">${esc(title)}</div>`).join('');
     return {

@@ -8,7 +8,7 @@
   <title>Аналитика рынка · Занимательная информатика</title>
   <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
   <link rel="stylesheet" href="./fonts/fonts.css" />
-  <link rel="stylesheet" href="./styles.css?v=3d-hex2" />
+  <link rel="stylesheet" href="./styles.css?v=3d-hex3" />
   <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" />
 </head>
 <body>
@@ -195,12 +195,12 @@
           </div>
           <div class="map-sliders">
             <label>
-              <span>Радиус <output id="mapRadiusValue">25 км</output></span>
-              <input id="mapRadius" type="range" min="5000" max="100000" step="2500" value="25000" />
+              <span>Радиус <output id="mapRadiusValue">18 км</output></span>
+              <input id="mapRadius" type="range" min="5000" max="60000" step="1000" value="18000" />
             </label>
             <label>
-              <span>Заполнение <output id="mapCoverageValue">0.7</output></span>
-              <input id="mapCoverage" type="range" min="0.5" max="1" step="0.05" value="0.7" />
+              <span>Заполнение <output id="mapCoverageValue">0.55</output></span>
+              <input id="mapCoverage" type="range" min="0.3" max="0.9" step="0.01" value="0.55" />
             </label>
             <label>
               <span>Верхний перцентиль <output id="mapPercentileValue">100</output></span>
@@ -369,7 +369,7 @@
 
   <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
   <script src="https://unpkg.com/deck.gl@9.1.14/dist.min.js"></script>
-  <script src="./data.js?v=3d-hex2"></script>
-  <script src="./app.js?v=3d-hex2"></script>
+  <script src="./data.js?v=3d-hex3"></script>
+  <script src="./app.js?v=3d-hex3"></script>
 </body>
 </html>
