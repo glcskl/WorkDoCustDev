@@ -318,22 +318,23 @@
     // Deterministic noise keeps the terrain chaotic but stable between renders.
     const points = [];
     DATA.dotmap.fill.forEach((d) => {
-      points.push([d[0], d[1], 1 + Math.floor(hashNoise(d[0], d[1]) * 3)]);
-      for (let j = 0; j < 2; j++) {
-        const lon = d[0] + (hashNoise(d[1] + j, d[0]) - 0.5) * 0.22;
-        const lat = d[1] + (hashNoise(d[0] + j, d[1]) - 0.5) * 0.12;
-        points.push([lon, lat, 1 + Math.floor(hashNoise(lon, lat + j) * 4)]);
-      }
+      const scatter = hashNoise(d[0] + 4.7, d[1] + 9.1);
+      if (scatter > 0.24) return; // patchy relief, not a solid blanket
+      points.push([d[0], d[1], 1 + Math.floor(scatter * 12)]);
+      const lon = d[0] + (hashNoise(d[1], d[0]) - 0.5) * 0.16;
+      const lat = d[1] + (hashNoise(d[0], d[1]) - 0.5) * 0.09;
+      points.push([lon, lat, 1 + Math.floor(hashNoise(lon, lat) * 8)]);
     });
     DATA.dotmap.border.forEach((d) => {
-      points.push([d[0], d[1], 1 + Math.floor(hashNoise(d[1], d[0]) * 2)]);
+      if (hashNoise(d[1] + 2.2, d[0] + 5.5) > 0.16) return;
+      points.push([d[0], d[1], 1 + Math.floor(hashNoise(d[1], d[0]) * 6)]);
     });
 
     const { regular, major } = cityData();
     regular.concat(major).forEach((city, ci) => {
       for (let i = 0; i < 40; i++) {
         const angle = hashNoise(i + ci * 17, 3.3) * Math.PI * 2;
-        const distance = Math.pow(hashNoise(i * 3, ci + 7), 1.6) * 0.45;
+        const distance = Math.pow(hashNoise(i * 3, ci + 7), 1.6) * 0.3;
         points.push([
           city.lon + Math.cos(angle) * distance,
           city.lat + Math.sin(angle) * distance * 0.7,
@@ -346,7 +347,7 @@
     MILLION_CITIES.forEach(([, lon, lat], ci) => {
       for (let i = 0; i < 70; i++) {
         const angle = hashNoise(i * 5 + ci, 19) * Math.PI * 2;
-        const distance = Math.pow(hashNoise(i + ci * 23, 41), 1.8) * 0.85;
+        const distance = Math.pow(hashNoise(i + ci * 23, 41), 1.8) * 0.55;
         points.push([
           lon + Math.cos(angle) * distance,
           lat + Math.sin(angle) * distance * 0.68,
@@ -407,10 +408,11 @@
         colorAggregation: 'SUM',
         getElevationWeight: (d) => d[2],
         elevationAggregation: 'SUM',
+        elevationDomain: [0, 100],
         elevationRange: [0, 3000],
-        elevationScale: 1100,
-        radius: 18000,
-        coverage: 0.55,
+        elevationScale: 180,
+        radius: 40000,
+        coverage: 0.7,
         upperPercentile: 100,
         colorRange: RELIEF_COLORS,
         extruded: true,
