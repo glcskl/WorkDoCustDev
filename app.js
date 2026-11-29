@@ -8,8 +8,8 @@
   const $ = (selector) => document.querySelector(selector);
   const $$ = (selector) => Array.from(document.querySelectorAll(selector));
 
-  const COLORS = ['#3b82f6', '#10b981', '#8b5cf6', '#f59e0b'];
-  const SOURCE_COLORS = ['#3b82f6', '#10b981', '#8b5cf6', '#f59e0b'];
+  const COLORS = ['#3b82f6', '#10b981', '#14b8a6', '#64748b'];
+  const SOURCE_COLORS = ['#3b82f6', '#10b981', '#14b8a6', '#64748b'];
   const PAGE_SIZE = 50;
 
   function esc(value) {
@@ -127,19 +127,19 @@
     $('#heroDate').textContent = summary[0];
     $('#heroLab').textContent = summary[1];
     $('#heroTitle').textContent = DATA.meta.title;
-    document.title = `${DATA.meta.title} · Занимательная информатика`;
+    document.title = 'Исследование рынка · WorkDo CustDev';
     $('#sourceLink').href = DATA.meta.source;
   }
 
   const STATS = [
     { icon: '#', value: '40', label: 'каналов в выборке', accent: '#3b82f6' },
-    { icon: '−', value: '15', label: 'каналов отсеялись при проверке', accent: '#ec4899' },
-    { icon: '✉', value: '27-343', label: 'сообщений собрано', accent: '#8b5cf6' },
-    { icon: '⌫', value: '12-774', label: 'отсеяно как спам и дубликаты', accent: '#f59e0b' },
-    { icon: '✓', value: '14-569', label: 'сообщений осталось в базе', accent: '#10b981' },
-    { icon: '★', value: '6332', label: 'вакансий найдено', accent: '#14b8a6' },
-    { icon: '⌘', value: '336', label: 'профессий выявлено', accent: '#3b82f6' },
-    { icon: '◎', value: '21', label: 'рынок работы', accent: '#10b981' },
+    { icon: '−', value: '15', label: 'каналов отсеялись при проверке', accent: '#64748b' },
+    { icon: '✉', value: '27-343', label: 'сообщений собрано', accent: '#2563eb' },
+    { icon: '⌫', value: '12-774', label: 'отсеяно как спам и дубликаты', accent: '#0891b2' },
+    { icon: '✓', value: '14-569', label: 'сообщений осталось в базе', accent: '#059669' },
+    { icon: '★', value: '6332', label: 'вакансий найдено', accent: '#10b981' },
+    { icon: '⌘', value: '336', label: 'профессий выявлено', accent: '#0f766e' },
+    { icon: '◎', value: '21', label: 'рынок работы', accent: '#14b8a6' },
   ];
 
   function renderStats() {
@@ -150,15 +150,12 @@
         <div class="stat-card__label">${esc(stat.label)}</div>
       </article>`).join('');
 
-    const tickerContent = STATS.map((stat) => `<span class="ticker-item"><b>${esc(stat.value)}</b> ${esc(stat.label)}</span>`).join('');
-    $('#heroTicker').innerHTML = tickerContent + tickerContent;
-
     const steps = [
       { value: '27-343', label: 'сообщений собрано', color: '#3b82f6' },
-      { value: '14-569', label: 'после отсева спама', color: '#8b5cf6' },
-      { value: '6332', label: 'вакансий найдено', color: '#10b981' },
-      { value: '336', label: 'профессий', color: '#14b8a6' },
-      { value: '21', label: 'рынок работы', color: '#f59e0b' },
+      { value: '14-569', label: 'после отсева спама', color: '#0891b2' },
+      { value: '6332', label: 'вакансий найдено', color: '#14b8a6' },
+      { value: '336', label: 'профессий', color: '#10b981' },
+      { value: '21', label: 'рынок работы', color: '#059669' },
     ];
     const max = looseNumber(steps[0].value);
     $('#funnel').innerHTML = steps.map((step) => `
@@ -177,10 +174,10 @@
     $('#goalsTitle').textContent = summary[2];
     const gradients = [
       'linear-gradient(135deg,#3b82f6,#60a5fa)',
-      'linear-gradient(135deg,#8b5cf6,#c084fc)',
+      'linear-gradient(135deg,#0891b2,#22d3ee)',
       'linear-gradient(135deg,#10b981,#34d399)',
-      'linear-gradient(135deg,#f59e0b,#fbbf24)',
-      'linear-gradient(135deg,#14b8a6,#2dd4bf)',
+      'linear-gradient(135deg,#0f766e,#14b8a6)',
+      'linear-gradient(135deg,#059669,#6ee7b7)',
     ];
     $('#goalsGrid').innerHTML = summary.slice(3, 8).map((line, i) => {
       const match = line.match(/^(\d+)\)\s*(.*)$/);
@@ -912,27 +909,6 @@
       professionState.page = 1;
       renderProfessionTable();
     });
-
-    if (window.matchMedia('(pointer: fine)').matches) {
-      let frame = 0;
-      let x = 0;
-      let y = 0;
-      let target = null;
-      const paint = () => {
-        frame = 0;
-        if (!target) return;
-        const rect = target.getBoundingClientRect();
-        target.style.setProperty('--gx', `${((x - rect.left) / rect.width) * 100}%`);
-        target.style.setProperty('--gy', `${((y - rect.top) / rect.height) * 100}%`);
-      };
-      window.addEventListener('mousemove', (event) => {
-        target = event.target.closest ? event.target.closest('.cursor-gradient') : null;
-        if (!target) return;
-        x = event.clientX;
-        y = event.clientY;
-        if (!frame) frame = requestAnimationFrame(paint);
-      }, { passive: true });
-    }
 
     const observer = new IntersectionObserver((entries) => {
       entries.forEach((entry) => {

@@ -3,12 +3,12 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta name="description" content="Большая (очень) работа по аналитике рынка: все данные лабораторной работы №5 — каналы, профессии, рынки, графики и диаграммы." />
-  <meta name="theme-color" content="#090a0c" />
-  <title>Аналитика рынка · Занимательная информатика</title>
+  <meta name="description" content="WorkDo CustDev — исследование рынка труда: каналы, профессии, рынки и география текучести кадров. Все данные исходной таблицы сохранены без изменений." />
+  <meta name="theme-color" content="#ffffff" />
+  <title>Исследование рынка · WorkDo CustDev</title>
   <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
   <link rel="stylesheet" href="./fonts/fonts.css" />
-  <link rel="stylesheet" href="./styles.css?v=3d-hex15" />
+  <link rel="stylesheet" href="./styles.css?v=workdo-v1" />
   <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" />
 </head>
 <body>
@@ -40,17 +40,10 @@
 
   <main class="app" id="top">
     <!-- HERO -->
-    <section class="hero cursor-gradient" id="hero">
+    <section class="hero" id="hero">
+      <div class="hero__grid" aria-hidden="true"></div>
       <div class="hero__glow hero__glow--one" aria-hidden="true"></div>
       <div class="hero__glow hero__glow--two" aria-hidden="true"></div>
-      <div class="floats" aria-hidden="true">
-        <span class="float float--1">{ }</span>
-        <span class="float float--2">&lt;/&gt;</span>
-        <span class="float float--3">01 10</span>
-        <span class="float float--4">Σ</span>
-        <span class="float float--5">%</span>
-        <span class="float float--6">⌘</span>
-      </div>
       <div class="container hero__inner">
         <div class="hero__eyebrow" data-reveal>
           <span class="pulse-dot"></span>
@@ -59,21 +52,20 @@
           <span id="heroLab">Лабораторная работа №5</span>
         </div>
         <h1 class="hero__title" data-reveal>
-          <span class="gradient-text animated-gradient" id="heroTitle">Большая (очень) работа по аналитике рынка</span>
+          <span class="gradient-text" id="heroTitle">Большая (очень) работа по аналитике рынка</span>
         </h1>
         <p class="hero__lead" data-reveal>
-          От 40 телеграм-каналов до 21 рынка труда: вся лабораторная — в одном интерактивном отчёте.
-          Ни одна ячейка не потеряна.
+          От 40 телеграм-каналов до 21 рынка труда: все данные исходной таблицы — в одном отчёте,
+          без правок и сокращений.
         </p>
         <div class="hero__buttons" data-reveal>
-          <a class="btn btn--light btn--lg" href="#overview">Смотреть отчёт <span aria-hidden="true">↓</span></a>
-          <button class="btn btn--outline btn--lg btn--on-dark" id="downloadCsv" type="button">Скачать CSV</button>
+          <a class="btn btn--dark btn--lg" href="#overview">Открыть отчёт <span aria-hidden="true">↓</span></a>
+          <button class="btn btn--outline btn--lg" id="downloadCsv" type="button">Скачать CSV</button>
         </div>
-        <div class="hero__ticker" data-reveal aria-hidden="true">
-          <div class="hero__ticker-track" id="heroTicker"></div>
+        <div class="hero__meta" aria-hidden="true">
+          <span>40 каналов</span><i></i><span>336 профессий</span><i></i><span>21 рынок</span><i></i><span>РФ и Беларусь</span>
         </div>
       </div>
-      <div class="hero__bottom fade-mask" aria-hidden="true"></div>
     </section>
 
     <!-- STATS -->
@@ -356,8 +348,8 @@
 
   <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
   <script src="https://unpkg.com/deck.gl@9.1.14/dist.min.js"></script>
-  <script src="./city-pattern.js?v=3d-hex15"></script>
-  <script src="./data.js?v=3d-hex15"></script>
-  <script src="./app.js?v=3d-hex15"></script>
+  <script src="./city-pattern.js?v=workdo-v1"></script>
+  <script src="./data.js?v=workdo-v1"></script>
+  <script src="./app.js?v=workdo-v1"></script>
 </body>
 </html>
