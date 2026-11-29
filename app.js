@@ -259,7 +259,6 @@
     [254, 237, 177], [254, 173, 84], [209, 55, 78],
   ];
   const DOT_COLORS = RELIEF_COLORS;
-  const MAP_STYLE = 'https://tiles.openfreemap.org/styles/dark';
   const CITY_CHARSET = Array.from(new Set(
     'АБВГДЕЁЖЗИЙКЛМНОПРСТУФХЦЧШЩЪЫЬЭЮЯабвгдеёжзийклмнопрстуфхцчшщъыьэюя -'
   ));
@@ -392,7 +391,7 @@
     const relief = mode === 'relief';
     const layers = [];
 
-    if (mode !== 'cities') {
+    if (mode === 'dots') {
       layers.push(
         new ScatterplotLayer({
           id: 'dotmap-territory',
@@ -401,7 +400,7 @@
           getFillColor: (d) => DOT_COLORS[d[2]],
           getRadius: 1.15,
           radiusUnits: 'pixels',
-          opacity: relief ? 0.28 : 0.82,
+          opacity: 0.82,
           pickable: false,
         }),
         new ScatterplotLayer({
@@ -411,7 +410,7 @@
           getFillColor: (d) => DOT_COLORS[d[2]],
           getRadius: 1.5,
           radiusUnits: 'pixels',
-          opacity: relief ? 0.4 : 1,
+          opacity: 1,
           pickable: false,
         })
       );
@@ -564,7 +563,11 @@
     try {
       const map = new window.maplibregl.Map({
         container: canvas,
-        style: MAP_STYLE,
+        style: {
+          version: 8,
+          sources: {},
+          layers: [{ id: 'map-background', type: 'background', paint: { 'background-color': '#08090c' } }],
+        },
         center: MAP_HOME.center,
         zoom: MAP_HOME.zoom,
         pitch: MAP_HOME.pitch,
