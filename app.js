@@ -263,6 +263,61 @@
     'АБВГДЕЁЖЗИЙКЛМНОПРСТУФХЦЧШЩЪЫЬЭЮЯабвгдеёжзийклмнопрстуфхцчшщъыьэюя -'
   ));
   const MAP_HOME = { center: [93, 56], zoom: 2.15, pitch: 40.5, bearing: -27 };
+
+  // Clean dark basemap: water, borders and city names only — no icon dots at all.
+  function basemapStyle() {
+    const placeLabel = (id, className, size, color) => ({
+      id,
+      type: 'symbol',
+      source: 'openmaptiles',
+      'source-layer': 'place',
+      filter: ['all',
+        ['match', ['geometry-type'], ['Point', 'MultiPoint'], true, false],
+        ['==', ['get', 'class'], className]],
+      layout: {
+        'text-field': ['coalesce', ['get', 'name:ru'], ['get', 'name:nonlatin'],
+          ['get', 'name:en'], ['get', 'name']],
+        'text-font': ['Noto Sans Regular'],
+        'text-size': size,
+        'text-transform': 'uppercase',
+      },
+      paint: { 'text-color': color, 'text-halo-color': '#08090c', 'text-halo-width': 1.2 },
+    });
+
+    return {
+      version: 8,
+      glyphs: 'https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf',
+      sources: {
+        openmaptiles: { type: 'vector', url: 'https://tiles.openfreemap.org/backup_planet' },
+      },
+      layers: [
+        { id: 'map-background', type: 'background', paint: { 'background-color': '#08090c' } },
+        {
+          id: 'map-water', type: 'fill', source: 'openmaptiles', 'source-layer': 'water',
+          paint: { 'fill-color': '#0c1016', 'fill-opacity': 0.95 },
+        },
+        {
+          id: 'map-country-borders', type: 'line', source: 'openmaptiles', 'source-layer': 'boundary',
+          filter: ['==', ['get', 'admin_level'], 2],
+          paint: {
+            'line-color': '#4b5563', 'line-opacity': 0.55,
+            'line-width': ['interpolate', ['linear'], ['zoom'], 2, 0.8, 6, 2],
+          },
+        },
+        {
+          id: 'map-region-borders', type: 'line', source: 'openmaptiles', 'source-layer': 'boundary',
+          filter: ['==', ['get', 'admin_level'], 4],
+          paint: {
+            'line-color': '#303845', 'line-opacity': 0.4, 'line-dasharray': [2, 3],
+            'line-width': ['interpolate', ['linear'], ['zoom'], 2, 0.5, 6, 1.4],
+          },
+        },
+        placeLabel('map-country-labels', 'country', 11, '#8b93a1'),
+        placeLabel('map-city-labels', 'city', 10, '#aab2c0'),
+      ],
+    };
+  }
+
   // Extra reference points for the chaotic relief around million-plus cities.
   const MILLION_CITIES = [
     ['Москва', 37.6173, 55.7558], ['Санкт-Петербург', 30.3351, 59.9343],
@@ -427,8 +482,8 @@
         elevationAggregation: 'SUM',
         elevationDomain: [0, 100],
         elevationRange: [0, 3000],
-        elevationScale: 180,
-        radius: 40000,
+        elevationScale: 110,
+        radius: 26000,
         coverage: 0.7,
         upperPercentile: 100,
         colorRange: RELIEF_COLORS,
@@ -460,7 +515,7 @@
         id: 'dotmap-cities',
         data: regular.concat(major, million),
         getPosition: (d) => d.position,
-        getFillColor: (d) => (d.major ? [255, 255, 255] : d.reference ? [216, 254, 181] : [73, 227, 206]),
+        getFillColor: (d) => (d.major ? [94, 234, 212] : d.reference ? [216, 254, 181] : [73, 227, 206]),
         getLineColor: [13, 15, 19, 230],
         getRadius: (d) => (d.major ? 9 : d.reference ? 6 : 4.5),
         radiusUnits: 'pixels',
@@ -563,11 +618,7 @@
     try {
       const map = new window.maplibregl.Map({
         container: canvas,
-        style: {
-          version: 8,
-          sources: {},
-          layers: [{ id: 'map-background', type: 'background', paint: { 'background-color': '#08090c' } }],
-        },
+        style: basemapStyle(),
         center: MAP_HOME.center,
         zoom: MAP_HOME.zoom,
         pitch: MAP_HOME.pitch,
