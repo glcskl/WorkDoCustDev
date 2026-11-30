@@ -414,12 +414,6 @@ table.data-table { width: 100%; border-collapse: collapse; font-size: 12.5px; mi
   transition: background .25s, transform .25s var(--ease);
 }
 .map-icon-btn:hover { background: rgba(255,255,255,.14); transform: translateY(-2px); }
-.map-example-btn {
-  height: 36px; padding: 0 12px; border-radius: 10px; border: 1px solid rgba(94,234,212,.35);
-  background: rgba(94,234,212,.12); color: #5eead4; font-size: 12px; font-weight: 600;
-  transition: background .25s, transform .25s var(--ease);
-}
-.map-example-btn:hover { background: rgba(94,234,212,.22); transform: translateY(-2px); }
 .map-canvas { position: relative; height: 620px; background: #0d1117; }
 .map-canvas .maplibregl-canvas { outline: none; }
 .map-loading {

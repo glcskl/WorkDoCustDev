@@ -299,7 +299,9 @@
   const CITY_CHARSET = Array.from(new Set(
     'АБВГДЕЁЖЗИЙКЛМНОПРСТУФХЦЧШЩЪЫЬЭЮЯабвгдеёжзийклмнопрстуфхцчшщъыьэюя -'
   ));
-  const MAP_HOME = { center: [93, 56], zoom: 2.15, pitch: 40.5, bearing: -27 };
+  // Default view matches the reference screenshot: western Russia / Belarus,
+  // with the same pitch and bearing as the deck.gl example.
+  const MAP_HOME = { center: [47.75, 56.25], zoom: 5.2, pitch: 40.5, bearing: -27 };
 
   // Clean dark basemap: water, borders and city names only — no icon dots at all.
   function basemapStyle() {
@@ -373,9 +375,12 @@
     ['Махачкала', 47.5028, 42.9764], ['Минск', 27.5590, 53.9006],
   ];
 
+  // The deck.gl example parameters are always active — not only after a click.
+  const EXAMPLE_RADIUS = 2000;
+  const EXAMPLE_ELEVATION_SCALE = 50;
+
   let mapOverlay = null;
   let mapMode = 'relief';
-  let focusedCity = null;
   let focusCity = () => {};
 
   function hashNoise(a, b) {
@@ -457,15 +462,11 @@
       }
     });
 
-    // The actual deck.gl London cluster: scaled for the overview, native scale in focus mode.
-    MILLION_CITIES.forEach(([name, lon, lat]) => {
-      if (focusedCity && focusedCity.name === name) return;
-      // ~200 km on screen at zoom 2.15, the same footprint as the example's 10 km at zoom 6.6.
+    // The real deck.gl cluster pattern is used for every city, with the
+    // example's native 2 km aggregation radius and 50× elevation scale.
+    MILLION_CITIES.forEach(([, lon, lat]) => {
       stampPattern(points, lon, lat, 3.0, 1.8, 0.6, 0.35);
     });
-    if (focusedCity) {
-      stampPattern(points, focusedCity.lon, focusedCity.lat, 0.146, 0.09, 0.029, 0.018);
-    }
     return points;
   }
 
@@ -520,9 +521,9 @@
         getElevationWeight: 1,
         elevationAggregation: 'SUM',
         elevationRange: [0, 3000],
-        // Keep the same on-screen cell size as the example: 2000 m at zoom 6.6 ≈ 40 km at zoom 2.15.
-        elevationScale: focusedCity ? 50 : 600,
-        radius: focusedCity ? 2000 : 40000,
+        // Exact example values for every cell — the button is gone.
+        elevationScale: EXAMPLE_ELEVATION_SCALE,
+        radius: EXAMPLE_RADIUS,
         coverage: 0.7,
         upperPercentile: 100,
         colorRange: RELIEF_COLORS,
@@ -639,7 +640,7 @@
     const geo = DATA.geo;
     const dotCount = DATA.dotmap.fill.length + DATA.dotmap.border.length;
     $('#mapDescription').textContent = `${formatNumber(dotCount)} CD-сигналов превращаются в 3D-рельеф: вытянутые гексагоны с подсветкой поверх контуров России и Беларуси. ${geo.matched} каналов CD привязаны к городам из названий, ${geo.unmatched} — без явного города.`;
-    $('#mapHint').textContent = 'Кликните по городу или «Как в примере», чтобы увидеть CD-рельеф в масштабе deck.gl. Зажмите Shift и потяните, чтобы повернуть карту.';
+    $('#mapHint').textContent = 'Параметры рельефа deck.gl применены ко всей карте. Кликните по городу, чтобы приблизить. Зажмите Shift и потяните, чтобы повернуть карту.';
     renderCityGrid();
 
     const canvas = $('#deckMap');
@@ -686,7 +687,6 @@
       focusCity = (info) => {
         const city = info && info.object;
         if (!city || city.kind !== 'city') return;
-        focusedCity = { name: city.name, lon: city.lon, lat: city.lat };
         mapMode = 'relief';
         $$('#mapMetric button').forEach((b) => b.classList.toggle('is-active', b.dataset.metric === 'relief'));
         map.flyTo({
@@ -707,18 +707,11 @@
       $('#mapZoomIn').addEventListener('click', () => map.zoomIn({ duration: 350 }));
       $('#mapZoomOut').addEventListener('click', () => map.zoomOut({ duration: 350 }));
       $('#mapReset').addEventListener('click', () => {
-        focusedCity = null;
         map.jumpTo({
           center: MAP_HOME.center, zoom: MAP_HOME.zoom, pitch: MAP_HOME.pitch, bearing: MAP_HOME.bearing,
         });
         refresh();
       });
-
-      $('#mapExample').addEventListener('click', () => focusCity({
-        object: {
-          kind: 'city', name: 'Москва', lon: 37.6173, lat: 55.7558, position: [37.6173, 55.7558],
-        },
-      }));
     } catch (error) {
       fallback.hidden = false;
       fallback.textContent = `Не удалось отрисовать карту: ${error && error.message ? error.message : error}. Данные по городам — в карточках ниже.`;
