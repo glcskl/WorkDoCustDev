@@ -12,14 +12,36 @@
   const SOURCE_COLORS = ['#3b82f6', '#10b981', '#14b8a6', '#64748b'];
   const PAGE_SIZE = 50;
 
+  // Source cells stay intact; display/export uses CustDev wording instead of
+  // «шабашка», «халтура» and «медицина». Row counts and numbers are unchanged.
+  function likeCase(sample, lower, upper) {
+    if (sample === sample.toUpperCase()) return upper;
+    if (sample.charAt(0) === sample.charAt(0).toUpperCase()) return lower.charAt(0).toUpperCase() + lower.slice(1);
+    return lower;
+  }
+
+  function renameText(value) {
+    let s = String(value == null ? '' : value);
+    const whole = (match) => likeCase(match, 'катсдевы', 'КАТСДЕВЫ');
+    const stem = (match) => likeCase(match, 'катсдев', 'КАТСДЕВ');
+    s = s.replace(/шабашка/gi, whole)
+      .replace(/халтура/gi, whole)
+      .replace(/медицина/gi, whole)
+      .replace(/шабашк/gi, stem)
+      .replace(/халтур/gi, stem)
+      .replace(/медицин/gi, stem)
+      .replace(/(катсдевы)(\s+\1)+/gi, '$1');
+    return s;
+  }
+
   function esc(value) {
-    return String(value == null ? '' : value)
+    return renameText(value)
       .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
       .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
   }
 
   function text(value) {
-    return String(value == null ? '' : value).trim();
+    return renameText(value).trim();
   }
 
   function looseNumber(value) {
@@ -103,7 +125,7 @@
 
   function csv(rows) {
     return rows.map((row) => row.map((cell) => {
-      const value = String(cell == null ? '' : cell);
+      const value = renameText(cell == null ? '' : cell);
       return /[",\n;]/.test(value) ? `"${value.replace(/"/g, '""')}"` : value;
     }).join(';')).join('\r\n');
   }
@@ -871,8 +893,10 @@
   }
 
   function bindDownloads() {
+    const exportData = JSON.parse(JSON.stringify(DATA, (key, value) =>
+      typeof value === 'string' ? renameText(value) : value));
     ['#downloadJson', '#downloadJsonBottom'].forEach((selector) => {
-      $(selector).addEventListener('click', () => download('workdocustdev-data.json', JSON.stringify(DATA, null, 2), 'application/json;charset=utf-8', false));
+      $(selector).addEventListener('click', () => download('workdocustdev-data.json', JSON.stringify(exportData, null, 2), 'application/json;charset=utf-8', false));
     });
     $('#downloadCsv').addEventListener('click', () => download('workdocustdev-all-data.csv', allCsv(), 'text/csv;charset=utf-8', true));
     $('#professionCsv').addEventListener('click', () => download('professions-1.1.csv', csv([DATA.professions.headers, ...DATA.professions.rows]), 'text/csv;charset=utf-8', true));
