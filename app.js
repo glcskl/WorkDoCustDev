@@ -179,7 +179,7 @@
       'linear-gradient(135deg,#0f766e,#14b8a6)',
       'linear-gradient(135deg,#059669,#6ee7b7)',
     ];
-    $('#goalsGrid').innerHTML = summary.slice(3, 8).map((line, i) => {
+    $('#goalsGrid').innerHTML = summary.slice(2, 7).map((line, i) => {
       const match = line.match(/^(\d+)\)\s*(.*)$/);
       const number = match ? match[1] : String(i + 1);
       const body = match ? match[2] : line;
@@ -191,17 +191,18 @@
     }).join('');
 
     $('#resultsTitle').textContent = 'ИТОГИ CD-ЦЕЛИ 1';
-    const items = summary.slice(9, 14).map((line, i) => {
+    const items = summary.slice(8, 13).map((line, i) => {
       const match = line.match(/^(\d+)\)\s*(.*)$/);
       return `<div class="result-item${i === 4 ? ' result-item--highlight' : ''}">
         <span class="result-item__num">${match ? esc(match[1]) : i + 1}</span>
         <div>${esc(match ? match[2] : line)}${i === 4 ? `
-          <div class="top-market-chips">${summary.slice(14, 17).map((market, n) => `<span class="top-market-chip"><b>${n + 1}.</b>${esc(market)}</span>`).join('')}</div>` : ''}</div>
+          <div class="top-market-chips">${summary.slice(13, 16).map((market, n) => `<span class="top-market-chip"><b>${n + 1}.</b>${esc(market)}</span>`).join('')}</div>` : ''}</div>
       </div>`;
     });
-    items.push(`<div class="result-item result-item--highlight"><span class="result-item__num">+</span><div>${esc(summary[17])}</div></div>`);
-    const last = summary[18].match(/^(\d+)\)\s*(.*)$/);
-    items.push(`<div class="result-item"><span class="result-item__num">${esc(last ? last[1] : '6')}</span><div>${esc(last ? last[2] : summary[18])}</div></div>`);
+    items.push(`<div class="result-item result-item--highlight"><span class="result-item__num">+</span><div>${esc(summary[16])}</div></div>`);
+    const lastLine = summary[17] || '';
+    const last = lastLine.match(/^(\d+)\)\s*(.*)$/);
+    items.push(`<div class="result-item"><span class="result-item__num">${esc(last ? last[1] : '6')}</span><div>${esc(last ? last[2] : lastLine)}</div></div>`);
     $('#resultsList').innerHTML = items.join('');
   }
 
