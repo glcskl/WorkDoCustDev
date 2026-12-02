@@ -26,6 +26,9 @@ SHEETS = {
     "markets": "1.2",
 }
 
+REPORT_DATE = "14.11.2026"
+JUNK_CHANNEL_NOTE = "все про разнорабочих на один день"
+
 
 def fetch(name, fmt="json"):
     url = (
@@ -73,7 +76,10 @@ def col_letter(index):
 
 def build_summary():
     t = table(SHEETS["summary"])
-    return [str(row_cells(r)[0]) for r in t["rows"] if row_cells(r) and row_cells(r)[0] not in (None, "")]
+    items = [str(row_cells(r)[0]) for r in t["rows"] if row_cells(r) and row_cells(r)[0] not in (None, "")]
+    if items:
+        items[0] = REPORT_DATE
+    return items
 
 
 def build_professions():
@@ -112,6 +118,13 @@ def build_channels():
             cells = row_cells(rows[i])[1:5]
             if not cells[0]:
                 continue
+            if with_messages:
+                if "мусор" in str(cells[3] or "").lower():
+                    continue
+                match = re.match(r"\s*(\d+)", str(cells[3] or ""))
+                cells[3] = match.group(1) if match else ""
+            elif str(cells[3] or "").strip() == JUNK_CHANNEL_NOTE:
+                cells[3] = ""
             data.append(cells)
         result.append({
             "title": title,
@@ -315,8 +328,13 @@ def build_markets():
         cells = row_cells(row)[:8]
         if cells[1]:
             data.append([int(cells[0]), cells[1], cells[2]] + [int(v or 0) for v in cells[3:8]])
+    description = (head[1] or "").replace("OpenCode+BigPickle", "Claude Fable 5.2")
+    description = description.replace("№1.3.1 - ", "№1.3.1 — ")
+    description = re.sub(r"\s*Рынок\s*$", "", description).strip()
+    parts = re.split(r"\s*Метод работы:\s*", description, maxsplit=1)
     return {
-        "description": head[1],
+        "description": parts[0].strip(),
+        "method": f"Метод работы: {parts[1].strip()}" if len(parts) > 1 else "",
         "headers": [head[0], "Рынок"] + head[2:8],
         "rows": data,
     }

@@ -640,7 +640,10 @@
     const geo = DATA.geo;
     const dotCount = DATA.dotmap.fill.length + DATA.dotmap.border.length;
     $('#mapDescription').textContent = `${formatNumber(dotCount)} CD-сигналов превращаются в 3D-рельеф: вытянутые гексагоны с подсветкой поверх контуров России и Беларуси. ${geo.matched} каналов CD привязаны к городам из названий, ${geo.unmatched} — без явного города.`;
-    $('#mapHint').textContent = 'Параметры рельефа deck.gl применены ко всей карте. Кликните по городу, чтобы приблизить. Зажмите Shift и потяните, чтобы повернуть карту.';
+    const touch = window.matchMedia('(pointer: coarse)').matches;
+    $('#mapHint').textContent = touch
+      ? 'Параметры рельефа deck.gl применены ко всей карте. Нажмите на город, чтобы приблизить. Карту можно тянуть одним пальцем, масштаб — двумя.'
+      : 'Параметры рельефа deck.gl применены ко всей карте. Кликните по городу, чтобы приблизить. Зажмите Shift и потяните, чтобы повернуть карту.';
     renderCityGrid();
 
     const canvas = $('#deckMap');
@@ -732,7 +735,7 @@
 
     let mode = 'total';
     const drawDonut = () => {
-      const column = mode === 'total' ? 2 : 4;
+      const column = mode === 'total' ? 1 : 3;
       const values = totals.map((row) => looseNumber(row[column]));
       const total = values.reduce((sum, value) => sum + value, 0) || 1;
       let offset = 0;
@@ -846,7 +849,7 @@
 
   function renderMarkets() {
     const markets = DATA.markets;
-    $('#marketsDescription').textContent = markets.description;
+    $('#marketsDescription').innerHTML = `${esc(markets.description)}${markets.method ? `<br><span class="section-head__method">${esc(markets.method)}</span>` : ''}`;
     const shares = markets.rows.map((row) => ({
       label: row[1], value: percentNumber(row[2]), display: row[2],
     }));
@@ -873,7 +876,7 @@
     $('#summaryGrid').innerHTML = summary.map((line, i) => `
       <div class="summary-item${i === 1 ? ' summary-item--title' : ''}">
         <span class="summary-item__tag">${esc(tags[i] || ('Строка ' + (i + 1)))}</span>
-        ${esc(line)}
+        ${esc(line.replace(/^\d+\)\s*/, ''))}
       </div>`).join('');
     $('#sheetList').innerHTML = DATA.meta.sheets.map((name) => `<span class="sheet-chip">${esc(name)}</span>`).join('');
   }
@@ -936,6 +939,18 @@
     });
     nav.addEventListener('click', (event) => {
       if (event.target.tagName === 'A') nav.classList.remove('is-open');
+    });
+    const closeMenu = () => {
+      nav.classList.remove('is-open');
+      menuToggle.setAttribute('aria-expanded', 'false');
+    };
+    document.addEventListener('click', (event) => {
+      if (!nav.classList.contains('is-open')) return;
+      if (nav.contains(event.target) || menuToggle.contains(event.target)) return;
+      closeMenu();
+    });
+    document.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape' && nav.classList.contains('is-open')) closeMenu();
     });
 
     const search = $('#professionSearch');

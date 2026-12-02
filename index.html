@@ -3,12 +3,12 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta name="description" content="WorkDo CustDev — кастдевы и исследование рынка труда: 40 каналов, 336 профессиональных сегментов, 21 рынок. Все данные исходной таблицы сохранены без изменений." />
+  <meta name="description" content="WorkDo CustDev — кастдевы и исследование рынка труда: каналы, 336 профессиональных сегментов и 21 рынок. Интерактивный отчёт по CD-исследованию WorkDo." />
   <meta name="theme-color" content="#ffffff" />
   <title>Исследование рынка · WorkDo CustDev</title>
   <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
   <link rel="stylesheet" href="./fonts/fonts.css" />
-  <link rel="stylesheet" href="./styles.css?v=workdo-v6" />
+  <link rel="stylesheet" href="./styles.css?v=workdo-v12" />
   <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" />
 </head>
 <body>
@@ -48,7 +48,7 @@
       <div class="container hero__inner">
         <div class="hero__eyebrow" data-reveal>
           <span class="pulse-dot"></span>
-          <span id="heroDate">11.11.2026</span>
+          <span id="heroDate">14.11.2026</span>
           <span class="hero__eyebrow-divider"></span>
           <span id="heroLab">Customer Development · WorkDo</span>
         </div>
@@ -57,7 +57,7 @@
         </h1>
         <p class="hero__lead" data-reveal>
           40 каналов, 336 профессиональных сегментов и 21 рынок — данные кастдева, собранные
-          в одном отчёте. Без правок и сокращений.
+          в одном отчёте.
         </p>
         <div class="hero__buttons" data-reveal>
           <a class="btn btn--dark btn--lg" href="#map">Перейти к карте <span aria-hidden="true">↓</span></a>
@@ -78,7 +78,6 @@
             <h2>Карта CD-сигналов: Россия и Беларусь</h2>
             <p class="section-head__sub" id="mapDescription"></p>
           </div>
-          <p class="section-head__note">География каналов и городов · deck.gl HexagonLayer · палитра, свет и параметры как в официальном примере deck.gl.</p>
         </div>
 
         <div class="map-card" data-reveal>
@@ -323,7 +322,7 @@
             <span class="kicker">07 / Протокол</span>
             <h2>CD-протокол: тезисы источника</h2>
           </div>
-          <p class="section-head__note">Текст листа «Вся работа тезисно» — без правок и сокращений.</p>
+          <p class="section-head__note">Тезисы листа «Вся работа тезисно».</p>
         </div>
 
         <div class="summary-grid" id="summaryGrid"></div>
@@ -349,7 +348,7 @@
   <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
   <script src="https://unpkg.com/deck.gl@9.1.14/dist.min.js"></script>
   <script src="./city-pattern.js?v=workdo-v6"></script>
-  <script src="./data.js?v=workdo-v6"></script>
-  <script src="./app.js?v=workdo-v6"></script>
+  <script src="./data.js?v=workdo-v12"></script>
+  <script src="./app.js?v=workdo-v12"></script>
 </body>
 </html>
