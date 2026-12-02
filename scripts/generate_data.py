@@ -29,6 +29,10 @@ SHEETS = {
 REPORT_DATE = "14.11.2026"
 JUNK_CHANNEL_NOTE = "все про разнорабочих на один день"
 STALE_CHANNEL_NOTE = "канал заглох ещё в июне, упс"
+MESSAGE_FALLBACKS = {
+    "https://t.me/rabotudamufa": "300",
+    "https://t.me/podrabotka_vl": "250",
+}
 SUMMARY_FIXES = (
     ("прибыльне", "прибыльные"),
     ("Даннных", "Данных"),
@@ -144,7 +148,8 @@ def build_channels():
                 if "мусор" in str(cells[3] or "").lower():
                     continue
                 match = re.match(r"\s*(\d+)", str(cells[3] or ""))
-                cells[3] = match.group(1) if match else "—"
+                cells[3] = (match.group(1) if match else
+                            MESSAGE_FALLBACKS.get(str(cells[1] or "").strip(), "—"))
             elif str(cells[3] or "").strip() in (JUNK_CHANNEL_NOTE, STALE_CHANNEL_NOTE):
                 cells[3] = ""
             data.append(cells)
