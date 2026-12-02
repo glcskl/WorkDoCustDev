@@ -28,6 +28,26 @@ SHEETS = {
 
 REPORT_DATE = "14.11.2026"
 JUNK_CHANNEL_NOTE = "все про разнорабочих на один день"
+STALE_CHANNEL_NOTE = "канал заглох ещё в июне, упс"
+SUMMARY_FIXES = (
+    ("прибыльне", "прибыльные"),
+    ("Даннных", "Данных"),
+    ("В2В-SaaS", "B2B-SaaS"),
+    ("27-343", "27 343"),
+    ("27 343 сообщений", "27 343 сообщения"),
+    ("12-774", "12 774"),
+    ("14-569", "14 569"),
+    ("6332 вакансий", "6 332 вакансии"),
+    ("Из них - 336", "Из них 336"),
+    ("Топ-10 рынков", "Топ-3 рынка"),
+    ("Сфера ЧОП заняла восьмое место наравне с офисным персоналом (4.40% и 4.80%)",
+     "Сфера ЧОП заняла восьмое место, офисный персонал — седьмое (4,40% и 4,80%)"),
+    ("косвенно как а не как", "косвенно, а не как"),
+)
+TOP15_BASE_FIXES = {
+    "// резко больше, потому что в одном сообщений могло быть несколько вакансий на одно предприятие":
+        "Резко больше: в одном сообщении могло быть несколько вакансий на одно предприятие.",
+}
 
 
 def fetch(name, fmt="json"):
@@ -77,6 +97,10 @@ def col_letter(index):
 def build_summary():
     t = table(SHEETS["summary"])
     items = [str(row_cells(r)[0]) for r in t["rows"] if row_cells(r) and row_cells(r)[0] not in (None, "")]
+    for i, item in enumerate(items):
+        for old, new in SUMMARY_FIXES:
+            item = item.replace(old, new)
+        items[i] = item
     if items:
         items[0] = REPORT_DATE
     return items
@@ -85,7 +109,6 @@ def build_summary():
 def build_professions():
     t = table(SHEETS["professions"])
     rows = t["rows"]
-    date = cell_text(rows[0]["c"][7])
     data = []
     for row in rows[2:]:
         cells = row_cells(row)[:7]
@@ -93,17 +116,16 @@ def build_professions():
             continue
         data.append([int(cells[0]), cells[1]] + [int(v or 0) for v in cells[2:7]])
     return {
-        "date": date,
+        "date": REPORT_DATE,
         "headers": ["№", "Профессия", "БД-1 подработка", "БД-2 шабашка", "БД-3 халтура", "БД-4 вахта", "Итого"],
         "rows": data,
-        "extra": {"cell": "H1", "value": date},
+        "extra": {"cell": "H1", "value": REPORT_DATE},
     }
 
 
 def build_channels():
     t = table(SHEETS["channels"])
     rows = t["rows"]
-    date = cell_text(rows[0]["c"][4])
     notes = [cell_text(rows[i]["c"][5]) for i in range(1, 5)]
     groups = [
         ("Подработка", 3, 14, True),
@@ -122,8 +144,8 @@ def build_channels():
                 if "мусор" in str(cells[3] or "").lower():
                     continue
                 match = re.match(r"\s*(\d+)", str(cells[3] or ""))
-                cells[3] = match.group(1) if match else ""
-            elif str(cells[3] or "").strip() == JUNK_CHANNEL_NOTE:
+                cells[3] = match.group(1) if match else "—"
+            elif str(cells[3] or "").strip() in (JUNK_CHANNEL_NOTE, STALE_CHANNEL_NOTE):
                 cells[3] = ""
             data.append(cells)
         result.append({
@@ -133,7 +155,7 @@ def build_channels():
             "rows": data,
         })
     return {
-        "date": date,
+        "date": REPORT_DATE,
         "notesTitle": notes[0],
         "notes": [n for n in notes[1:] if n],
         "groups": result,
@@ -150,6 +172,9 @@ def build_top15():
     for i in range(5, 10):
         cells = row_cells(rows[i])[1:5]
         if cells[0]:
+            note = str(cells[3] or "").strip()
+            if note in TOP15_BASE_FIXES:
+                cells[3] = TOP15_BASE_FIXES[note]
             base_rows.append(cells)
     top = []
     for group_index, (first, second) in enumerate([(0, 1), (3, 4), (6, 7), (9, 10)]):
@@ -160,11 +185,13 @@ def build_top15():
             if pair[0] not in (None, "") and pair[1]:
                 data.append([int(pair[0]), pair[1]])
         top.append({"base": bases[group_index], "rows": data})
+    description = head[0].replace("№1.2.2 Топ-15", "№1.2.2. Топ-15")
+    description = description.replace("баз данных Показывает", "баз данных. Показывает")
     return {
-        "description": head[0],
-        "totalsHeaders": head[1:7],
+        "description": description,
+        "totalsHeaders": ["База", "Всего", "Дубли", "Итог", "Профессий", "Из них повторяются"],
         "totals": totals,
-        "baseHeaders": ["База", "Сообщений в базе", "D", "E"],
+        "baseHeaders": ["База", "Сообщений в базе", "Вакансий", "Комментарий"],
         "baseRows": base_rows,
         "top": top,
     }
@@ -332,9 +359,15 @@ def build_markets():
     description = description.replace("№1.3.1 - ", "№1.3.1 — ")
     description = re.sub(r"\s*Рынок\s*$", "", description).strip()
     parts = re.split(r"\s*Метод работы:\s*", description, maxsplit=1)
+    description = parts[0].strip()
+    method = f"Метод работы: {parts[1].strip()}" if len(parts) > 1 else ""
+    if description and not description.endswith((".", "!", "?")):
+        description += "."
+    if method and not method.endswith("."):
+        method += "."
     return {
-        "description": parts[0].strip(),
-        "method": f"Метод работы: {parts[1].strip()}" if len(parts) > 1 else "",
+        "description": description,
+        "method": method,
         "headers": [head[0], "Рынок"] + head[2:8],
         "rows": data,
     }

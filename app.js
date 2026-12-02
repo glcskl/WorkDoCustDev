@@ -174,10 +174,10 @@
   const STATS = [
     { icon: '#', value: '40', label: 'каналов CD в выборке', accent: '#3b82f6' },
     { icon: '−', value: '15', label: 'каналов отсеяны при верификации', accent: '#64748b' },
-    { icon: '✉', value: '27,343', label: 'сообщений собрано', accent: '#2563eb' },
-    { icon: '⌫', value: '12,774', label: 'отсеяно как спам и дубликаты', accent: '#0891b2' },
-    { icon: '✓', value: '14,569', label: 'сообщений осталось в базе CD', accent: '#059669' },
-    { icon: '★', value: '6332', label: 'вакансий-сигналов найдено', accent: '#10b981' },
+    { icon: '✉', value: '27 343', label: 'сообщений собрано', accent: '#2563eb' },
+    { icon: '⌫', value: '12 774', label: 'отсеяно как спам и дубликаты', accent: '#0891b2' },
+    { icon: '✓', value: '14 569', label: 'сообщений осталось в базе CD', accent: '#059669' },
+    { icon: '★', value: '6 332', label: 'вакансий-сигналов найдено', accent: '#10b981' },
     { icon: '⌘', value: '336', label: 'профессиональных сегментов выявлено', accent: '#0f766e' },
     { icon: '◎', value: '21', label: 'рынок CD', accent: '#14b8a6' },
   ];
@@ -191,9 +191,9 @@
       </article>`).join('');
 
     const steps = [
-      { value: '27,343', label: 'сообщений собрано', color: '#3b82f6' },
-      { value: '14,569', label: 'после верификации', color: '#0891b2' },
-      { value: '6332', label: 'вакансий-сигналов', color: '#14b8a6' },
+      { value: '27 343', label: 'сообщений собрано', color: '#3b82f6' },
+      { value: '14 569', label: 'после верификации', color: '#0891b2' },
+      { value: '6 332', label: 'вакансий-сигналов', color: '#14b8a6' },
       { value: '336', label: 'сегментов', color: '#10b981' },
       { value: '21', label: 'рынок CD', color: '#059669' },
     ];
@@ -730,7 +730,10 @@
     $('#sourceLegend').innerHTML = legend(names, SOURCE_COLORS);
     $('#sourceTable').innerHTML = `<div class="table-scroll"><table class="source-table">
       <thead><tr>${DATA.top15.totalsHeaders.map((h) => `<th style="text-align:left;padding:8px;font-size:11px;color:var(--muted)">${esc(h)}</th>`).join('')}</tr></thead>
-      <tbody>${totals.map((row, i) => `<tr>${row.map((cell, j) => `<td${j === 0 ? '' : ' class="num"'}>${j === 0 ? `<span class="source-dot" style="background:${SOURCE_COLORS[i]}"></span>` : ''}${esc(cell)}</td>`).join('')}</tr>`).join('')}</tbody>
+      <tbody>${totals.map((row, i) => `<tr>${row.map((cell, j) => {
+        const value = j === 0 ? esc(cell) : esc(formatNumber(looseNumber(cell)));
+        return `<td${j === 0 ? '' : ' class="num"'}>${j === 0 ? `<span class="source-dot" style="background:${SOURCE_COLORS[i]}"></span>` : ''}${value}</td>`;
+      }).join('')}</tr>`).join('')}</tbody>
     </table></div>`;
 
     let mode = 'total';
@@ -745,7 +748,7 @@
         const length = (value / total) * circumference;
         const segment = `<circle class="donut-seg" cx="120" cy="120" r="${radius}" stroke="${SOURCE_COLORS[i]}"
           stroke-dasharray="${length.toFixed(2)} ${(circumference - length).toFixed(2)}"
-          stroke-dashoffset="${(-offset).toFixed(2)}"><title>${esc(names[i])}: ${esc(totals[i][column])}</title></circle>`;
+          stroke-dashoffset="${(-offset).toFixed(2)}"><title>${esc(names[i])}: ${esc(formatNumber(looseNumber(totals[i][column])))}</title></circle>`;
         offset += length;
         return segment;
       }).join('');
