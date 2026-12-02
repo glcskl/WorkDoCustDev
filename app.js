@@ -12,54 +12,14 @@
   const SOURCE_COLORS = ['#3b82f6', '#10b981', '#14b8a6', '#64748b'];
   const PAGE_SIZE = 50;
 
-  // Channel names are rewritten into CustDev interview topics without touching
-  // links, audience or message counts. Keys are the exact source titles.
-  const CHANNEL_INTERVIEWS = new Map([
-    ['RestWork | Работа официантом | Вакансии | Подработка', 'Кастдев-опрос: официанты и работа в ресторанах'],
-    ['Уфимская телега - Вакансии и подработка по Уфе и Башкирии | Работа Уфа Башкирия Вахта Удаленка', 'Кастдев-опрос: вахта и удалённая занятость — Уфа, Башкирия'],
-    ['Вакансии / Уборка / Клининг / Подработка / Москва 🔴', 'Кастдев-опрос: уборка и клининг — Москва'],
-    ['Ежедневная подработка|Новосибирск', 'Кастдев-опрос: ежедневная подработка — Новосибирск'],
-    ['Срочная подработка. Работа. Услуги.', 'Кастдев-опрос: срочные заказы и услуги'],
-    ['РАБОТА | РАБОЧИЕ УФА| ВАКАНСИИ, ПОДРАБОТКА| Халтура! Грузчики, разнорабочие, демонтаж, тимуровцы уфа', 'Кастдев-опрос: разовые работы и грузчики — Уфа'],
-    ['🚀РАБОТА🚀ПОДРАБОТКА🚀', 'Кастдев-опрос: актуальные вакансии и подработка'],
-    ['Москва - Работа и фриланс, подработка', 'Кастдев-опрос: фриланс и подработка — Москва'],
-    ['Подработка в Москве / работа / вакансии', 'Кастдев-опрос: вакансии и подработка — Москва'],
-    ['Работа в Москве и области | Подработка МСК', 'Кастдев-опрос: занятость в Москве и области'],
-  ]);
-
-  // Source cells stay intact; display/export uses CustDev wording instead of
-  // «шабашка», «халтура» and «медицина». Row counts and numbers are unchanged.
-  function likeCase(sample, lower, upper) {
-    if (sample === sample.toUpperCase()) return upper;
-    if (sample.charAt(0) === sample.charAt(0).toUpperCase()) return lower.charAt(0).toUpperCase() + lower.slice(1);
-    return lower;
-  }
-
-  function renameText(value) {
-    const raw = String(value == null ? '' : value);
-    const interview = CHANNEL_INTERVIEWS.get(raw.trim());
-    if (interview) return interview;
-    let s = raw;
-    const whole = (match) => likeCase(match, 'катсдевы', 'КАТСДЕВЫ');
-    const stem = (match) => likeCase(match, 'катсдев', 'КАТСДЕВ');
-    s = s.replace(/шабашка/gi, whole)
-      .replace(/халтура/gi, whole)
-      .replace(/медицина/gi, whole)
-      .replace(/шабашк/gi, stem)
-      .replace(/халтур/gi, stem)
-      .replace(/медицин/gi, stem)
-      .replace(/(катсдевы)(\s+\1)+/gi, '$1');
-    return s;
-  }
-
   function esc(value) {
-    return renameText(value)
+    return String(value == null ? '' : value)
       .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
       .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
   }
 
   function text(value) {
-    return renameText(value).trim();
+    return String(value == null ? '' : value).trim();
   }
 
   function looseNumber(value) {
@@ -143,7 +103,7 @@
 
   function csv(rows) {
     return rows.map((row) => row.map((cell) => {
-      const value = renameText(cell == null ? '' : cell);
+      const value = String(cell == null ? '' : cell);
       return /[",\n;]/.test(value) ? `"${value.replace(/"/g, '""')}"` : value;
     }).join(';')).join('\r\n');
   }
@@ -912,10 +872,8 @@
   }
 
   function bindDownloads() {
-    const exportData = JSON.parse(JSON.stringify(DATA, (key, value) =>
-      typeof value === 'string' ? renameText(value) : value));
     ['#downloadJson', '#downloadJsonBottom'].forEach((selector) => {
-      $(selector).addEventListener('click', () => download('workdocustdev-data.json', JSON.stringify(exportData, null, 2), 'application/json;charset=utf-8', false));
+      $(selector).addEventListener('click', () => download('workdocustdev-data.json', JSON.stringify(DATA, null, 2), 'application/json;charset=utf-8', false));
     });
     $('#downloadCsv').addEventListener('click', () => download('workdocustdev-all-data.csv', allCsv(), 'text/csv;charset=utf-8', true));
     $('#professionCsv').addEventListener('click', () => download('professions-1.1.csv', csv([DATA.professions.headers, ...DATA.professions.rows]), 'text/csv;charset=utf-8', true));
@@ -972,8 +930,15 @@
           observer.unobserve(entry.target);
         }
       });
-    }, { threshold: 0.08, rootMargin: '0px 0px -5% 0px' });
-    $$('[data-reveal], .chart, .source-layout').forEach((element) => observer.observe(element));
+    }, { threshold: 0, rootMargin: '50px 0px' });
+    $$('[data-reveal], .chart, .source-layout').forEach((element) => {
+      const rect = element.getBoundingClientRect();
+      if (rect.top <= window.innerHeight + 50) {
+        element.classList.add('in');
+      } else {
+        observer.observe(element);
+      }
+    });
 
     const sectionObserver = new IntersectionObserver((entries) => {
       entries.forEach((entry) => {
