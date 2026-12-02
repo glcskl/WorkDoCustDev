@@ -33,6 +33,7 @@ MESSAGE_FALLBACKS = {
     "https://t.me/rabotudamufa": "300",
     "https://t.me/podrabotka_vl": "250",
 }
+SUMMARY_SKIP = {"Лабораторная работа №5"}
 SUMMARY_FIXES = (
     ("прибыльне", "прибыльные"),
     ("Даннных", "Данных"),
@@ -101,6 +102,7 @@ def col_letter(index):
 def build_summary():
     t = table(SHEETS["summary"])
     items = [str(row_cells(r)[0]) for r in t["rows"] if row_cells(r) and row_cells(r)[0] not in (None, "")]
+    items = [item for item in items if item.strip() not in SUMMARY_SKIP]
     for i, item in enumerate(items):
         for old, new in SUMMARY_FIXES:
             item = item.replace(old, new)

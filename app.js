@@ -873,14 +873,16 @@
 
   function renderSummary() {
     const summary = DATA.summary;
-    const tags = ['Дата', 'Заголовок', 'Раздел', 'Цель 1', 'Цель 2', 'Цель 3', 'Цель 4', 'Цель 5',
+    const tags = ['Дата', 'Раздел', 'Цель 1', 'Цель 2', 'Цель 3', 'Цель 4', 'Цель 5',
       'Раздел', 'Итог 1', 'Итог 2', 'Итог 3', 'Итог 4', 'Итог 5', 'Топ рынков 1', 'Топ рынков 2',
       'Топ рынков 3', 'Наблюдение', 'Итог 6'];
-    $('#summaryGrid').innerHTML = summary.map((line, i) => `
-      <div class="summary-item${i === 1 ? ' summary-item--title' : ''}">
+    $('#summaryGrid').innerHTML = summary.map((line, i) => {
+      const isSection = line === 'ЦЕЛИ ИЗУЧЕНИЯ:' || line === 'ИТОГИ ПО ЦЕЛИ 1';
+      return `
+      <div class="summary-item${isSection ? ' summary-item--title' : ''}">
         <span class="summary-item__tag">${esc(tags[i] || ('Строка ' + (i + 1)))}</span>
         ${esc(line.replace(/^\d+\)\s*/, ''))}
-      </div>`).join('');
+      </div>`}).join('');
     $('#sheetList').innerHTML = DATA.meta.sheets.map((name) => `<span class="sheet-chip">${esc(name)}</span>`).join('');
   }
 
